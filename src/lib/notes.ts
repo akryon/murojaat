@@ -1,0 +1,28 @@
+import { CATEGORIES, type Lang } from "./domain";
+
+// Event notes are stored in Russian (the working language of the agencies).
+// Citizens reading in Uzbek get the system-generated ones translated here;
+// free-text operator comments are shown as written.
+export function noteText(note: string | null, lang: Lang): string | null {
+  if (!note || lang === "ru") return note;
+  const rules: [RegExp, (m: RegExpMatchArray) => string][] = [
+    [/^Обращение принято, ИИ определил категорию и исполнителя/, () => "Murojaat qabul qilindi, SI toifa va masʼul idorani aniqladi"],
+    [/^ИИ определил категорию и исполнителя/, () => "SI toifa va masʼul idorani aniqladi"],
+    [/^Передано: (.+)$/, (m) => {
+      const c = Object.values(CATEGORIES).find((x) => x.agency.ru === m[1]);
+      return `Masʼulga yuborildi: ${c ? c.agency.uz : m[1]}`;
+    }],
+    [/^Бригада выехала на место/, () => "Brigada joyga chiqdi"],
+    [/^Работы выполнены/, () => "Ishlar bajarildi, foto-hisobot ilova qilindi"],
+    [/^Не относится к компетенции/, () => "Idora vakolatiga kirmaydi, arizachiga yoʻnaltirildi"],
+    [/^Приоритет повышен до «(.+?)»: (\d+)/, (m) => `Ustuvorlik «${m[1] === "срочно" ? "shoshilinch" : "yuqori"}» darajaga oshirildi: bitta muammo boʻyicha ${m[2]} ta murojaat`],
+    [/^Новое обращение объединено с этой проблемой \(всего (\d+)\)/, (m) => `Yangi murojaat shu muammoga qoʻshildi (jami ${m[1]})`],
+    [/^Заявитель оценил решение: (\d)\/5(?: — «(.*)»)?/, (m) => `Arizachi baho berdi: ${m[1]}/5${m[2] ? ` — «${m[2]}»` : ""}`],
+    [/^Заявитель не подтвердил решение/, () => "Arizachi natijani tasdiqlamadi — muammo qayta ochildi"],
+  ];
+  for (const [re, f] of rules) {
+    const m = note.match(re);
+    if (m) return f(m);
+  }
+  return note;
+}

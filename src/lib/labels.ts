@@ -1,0 +1,12 @@
+import { CATEGORIES, DISTRICTS, STATUSES, type Lang } from "./domain";
+import { t } from "./i18n";
+
+// Plain-object label maps that can be passed to client components.
+export function mapLabels(lang: Lang) {
+  return {
+    reports: t(lang)("reports_n"),
+    status: Object.fromEntries(Object.entries(STATUSES).map(([k, v]) => [k, v[lang]])),
+    district: Object.fromEntries(DISTRICTS.map((d) => [d.id, d.name[lang]])),
+    category: Object.fromEntries(Object.entries(CATEGORIES).map(([k, v]) => [k, v.name[lang]])),
+  };
+}

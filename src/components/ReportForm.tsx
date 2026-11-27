@@ -1,0 +1,188 @@
+"use client";
+
+import { useRef, useState, useTransition } from "react";
+import { useRouter } from "next/navigation";
+import { Camera, LocateFixed, X, Loader2 } from "lucide-react";
+import { CityMap } from "@/components/map";
+import { submitReport } from "@/app/actions";
+
+type Labels = Record<
+  | "f_text" | "f_text_ph" | "f_text_hint" | "f_place" | "f_place_hint" | "f_locate" | "f_address" | "f_address_ph"
+  | "f_photo" | "f_photo_add" | "f_photo_remove" | "f_contact" | "f_contact_hint" | "f_optional" | "f_send"
+  | "f_sending" | "f_err_text" | "f_err_place" | "f_err_server" | "f_err_geo",
+  string
+>;
+
+// Shrinks a photo in the browser so uploads stay small on mobile data.
+async function compress(file: File, max = 1280): Promise<string> {
+  const bmp = await createImageBitmap(file);
+  const k = Math.min(1, max / Math.max(bmp.width, bmp.height));
+  const c = document.createElement("canvas");
+  c.width = Math.round(bmp.width * k);
+  c.height = Math.round(bmp.height * k);
+  c.getContext("2d")!.drawImage(bmp, 0, 0, c.width, c.height);
+  return c.toDataURL("image/jpeg", 0.82);
+}
+
+export function ReportForm({ lang, L }: { lang: "uz" | "ru"; L: Labels }) {
+  const router = useRouter();
+  const [text, setText] = useState("");
+  const [pick, setPick] = useState<[number, number] | null>(null);
+  const [fly, setFly] = useState<[number, number] | null>(null);
+  const [address, setAddress] = useState("");
+  const [contact, setContact] = useState("");
+  const [photo, setPhoto] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [locating, setLocating] = useState(false);
+  const [pending, start] = useTransition();
+  const fileRef = useRef<HTMLInputElement>(null);
+
+  function locate() {
+    if (!navigator.geolocation) return setError(L.f_err_geo);
+    setLocating(true);
+    navigator.geolocation.getCurrentPosition(
+      (p) => {
+        const ll: [number, number] = [p.coords.latitude, p.coords.longitude];
+        setPick(ll);
+        setFly(ll);
+        setLocating(false);
+        setError(null);
+      },
+      () => {
+        setLocating(false);
+        setError(L.f_err_geo);
+      },
+      { enableHighAccuracy: true, timeout: 10000 },
+    );
+  }
+
+  function submit(e: React.FormEvent) {
+    e.preventDefault();
+    if (text.trim().length < 15) return setError(L.f_err_text);
+    if (!pick) return setError(L.f_err_place);
+    setError(null);
+    start(async () => {
+      const r = await submitReport({ text, lat: pick[0], lng: pick[1], address, contact, photo, lang });
+      if (r?.ok) router.push(`/track/${r.code}?new=1`);
+      else setError(r?.error === "text" ? L.f_err_text : r?.error === "place" ? L.f_err_place : L.f_err_server);
+    });
+  }
+
+  const label = "block text-[15px] font-semibold text-ink";
+  const input =
+    "mt-2 w-full rounded-xl border border-line bg-card px-4 py-3 text-[15px] text-ink placeholder:text-[#9aa6b8] focus:border-cobalt focus:outline-none focus:ring-4 focus:ring-cobalt/10";
+
+  return (
+    <form onSubmit={submit} className="mt-8 grid gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)]" noValidate>
+      <div className="space-y-6">
+        <div>
+          <label htmlFor="text" className={label}>{L.f_text}</label>
+          <textarea
+            id="text"
+            rows={6}
+            value={text}
+            onChange={(e) => setText(e.target.value)}
+            placeholder={L.f_text_ph}
+            maxLength={2000}
+            className={`${input} resize-y leading-relaxed`}
+          />
+          <p className="mt-1.5 text-[13px] text-muted">{L.f_text_hint}</p>
+        </div>
+
+        <div>
+          <label htmlFor="address" className={label}>
+            {L.f_address} <span className="font-normal text-muted">({L.f_optional})</span>
+          </label>
+          <input id="address" value={address} onChange={(e) => setAddress(e.target.value)} placeholder={L.f_address_ph} className={input} />
+        </div>
+
+        <div>
+          <span className={label}>
+            {L.f_photo} <span className="font-normal text-muted">({L.f_optional})</span>
+          </span>
+          <input
+            ref={fileRef}
+            type="file"
+            accept="image/*"
+            capture="environment"
+            className="sr-only"
+            onChange={async (e) => {
+              const f = e.target.files?.[0];
+              if (f) setPhoto(await compress(f));
+            }}
+          />
+          {photo ? (
+            <div className="mt-2 flex items-center gap-4">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={photo} alt="" className="h-24 w-32 rounded-xl object-cover" />
+              <button type="button" onClick={() => setPhoto(null)} className="flex items-center gap-1.5 text-[14px] text-ink-2 hover:text-pom">
+                <X className="h-4 w-4" /> {L.f_photo_remove}
+              </button>
+            </div>
+          ) : (
+            <button
+              type="button"
+              onClick={() => fileRef.current?.click()}
+              className="mt-2 flex w-full items-center justify-center gap-2 rounded-xl border border-dashed border-[#c3ccd8] bg-card py-5 text-[14px] font-medium text-ink-2 hover:border-cobalt hover:text-cobalt"
+            >
+              <Camera className="h-5 w-5" /> {L.f_photo_add}
+            </button>
+          )}
+        </div>
+
+        <div>
+          <label htmlFor="contact" className={label}>
+            {L.f_contact} <span className="font-normal text-muted">({L.f_optional})</span>
+          </label>
+          <input id="contact" value={contact} onChange={(e) => setContact(e.target.value)} placeholder="+998 __ ___ __ __" className={input} />
+          <p className="mt-1.5 text-[13px] text-muted">{L.f_contact_hint}</p>
+        </div>
+      </div>
+
+      <div className="flex flex-col">
+        <div className="flex items-end justify-between gap-3">
+          <div>
+            <span className={label}>{L.f_place}</span>
+            <p className="mt-1 text-[13px] text-muted">{L.f_place_hint}</p>
+          </div>
+          <button
+            type="button"
+            onClick={locate}
+            className="flex shrink-0 items-center gap-1.5 rounded-lg border border-line bg-card px-3 py-2 text-[13px] font-medium text-ink hover:border-cobalt hover:text-cobalt"
+          >
+            {locating ? <Loader2 className="h-4 w-4 animate-spin" /> : <LocateFixed className="h-4 w-4" />}
+            {L.f_locate}
+          </button>
+        </div>
+        <div
+          className={`mt-3 h-[340px] overflow-hidden rounded-2xl border lg:h-auto lg:min-h-[420px] lg:flex-1 ${
+            error === L.f_err_place ? "border-pom" : "border-line"
+          }`}
+        >
+          <CityMap zoom={12} pick={pick} flyTo={fly} onPick={(lat, lng) => setPick([lat, lng])} />
+        </div>
+        {pick && (
+          <p className="mt-2 text-[13px] text-muted tnum">
+            {pick[0].toFixed(5)}, {pick[1].toFixed(5)}
+          </p>
+        )}
+
+        <div className="mt-6">
+          {error && (
+            <p role="alert" className="mb-3 rounded-xl bg-pom-soft px-4 py-3 text-[14px] text-pom">
+              {error}
+            </p>
+          )}
+          <button
+            type="submit"
+            disabled={pending}
+            className="flex w-full items-center justify-center gap-2 rounded-xl bg-cobalt px-6 py-4 text-[16px] font-semibold text-white shadow-[0_6px_20px_-6px_rgb(30_79_216/0.6)] transition-colors hover:bg-cobalt-deep disabled:opacity-80"
+          >
+            {pending && <Loader2 className="h-5 w-5 animate-spin" />}
+            {pending ? L.f_sending : L.f_send}
+          </button>
+        </div>
+      </div>
+    </form>
+  );
+}
