@@ -62,7 +62,7 @@ export default async function Home() {
 
         <figure className="relative overflow-hidden rounded-[28px] border border-line bg-card shadow-[0_24px_60px_-30px_rgb(20_40_71/0.45)]">
           <div className="h-[420px] sm:h-[520px] lg:h-full lg:min-h-[520px]">
-            <CityMap issues={mapData} zoom={11} popupLabels={labels} />
+            <CityMap issues={mapData} zoom={9} popupLabels={labels} />
           </div>
           <figcaption className="pointer-events-none absolute inset-x-3 bottom-3 z-[500] flex flex-wrap items-center justify-between gap-2 rounded-2xl bg-white/92 px-4 py-3 text-[13px] shadow-sm backdrop-blur">
             <span className="font-medium text-ink">{tt("hero_map_caption")}</span>

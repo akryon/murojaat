@@ -5,18 +5,25 @@ export type Lang = "uz" | "ru";
 export type L = Record<Lang, string>;
 
 export const DISTRICTS = [
-  { id: "yunusobod", name: { uz: "Yunusobod", ru: "Юнусабад" }, lat: 41.364, lng: 69.287 },
-  { id: "mirzo-ulugbek", name: { uz: "Mirzo Ulugʻbek", ru: "Мирзо-Улугбек" }, lat: 41.338, lng: 69.335 },
-  { id: "yashnobod", name: { uz: "Yashnobod", ru: "Яшнабад" }, lat: 41.298, lng: 69.36 },
-  { id: "mirobod", name: { uz: "Mirobod", ru: "Мирабад" }, lat: 41.29, lng: 69.285 },
-  { id: "yakkasaroy", name: { uz: "Yakkasaroy", ru: "Яккасарай" }, lat: 41.284, lng: 69.255 },
-  { id: "shayxontohur", name: { uz: "Shayxontohur", ru: "Шайхантахур" }, lat: 41.325, lng: 69.24 },
-  { id: "olmazor", name: { uz: "Olmazor", ru: "Алмазар" }, lat: 41.355, lng: 69.215 },
-  { id: "chilonzor", name: { uz: "Chilonzor", ru: "Чиланзар" }, lat: 41.275, lng: 69.205 },
-  { id: "uchtepa", name: { uz: "Uchtepa", ru: "Учтепа" }, lat: 41.3, lng: 69.172 },
-  { id: "sergeli", name: { uz: "Sergeli", ru: "Сергели" }, lat: 41.225, lng: 69.228 },
-  { id: "bektemir", name: { uz: "Bektemir", ru: "Бектемир" }, lat: 41.212, lng: 69.335 },
-  { id: "yangihayot", name: { uz: "Yangihayot", ru: "Янгихаёт" }, lat: 41.2, lng: 69.18 },
+  { id: "fargona-sh", name: { uz: "Fargʻona shahri", ru: "г. Фергана" }, lat: 40.386, lng: 71.786, city: true },
+  { id: "margilon-sh", name: { uz: "Margʻilon shahri", ru: "г. Маргилан" }, lat: 40.471, lng: 71.724, city: true },
+  { id: "qoqon-sh", name: { uz: "Qoʻqon shahri", ru: "г. Коканд" }, lat: 40.528, lng: 70.943, city: true },
+  { id: "quvasoy-sh", name: { uz: "Quvasoy shahri", ru: "г. Кувасай" }, lat: 40.297, lng: 71.98, city: true },
+  { id: "oltiariq", name: { uz: "Oltiariq tumani", ru: "Алтыарыкский р-н" }, lat: 40.391, lng: 71.474, city: false },
+  { id: "bagdod", name: { uz: "Bagʻdod tumani", ru: "Багдадский р-н" }, lat: 40.45, lng: 71.22, city: false },
+  { id: "beshariq", name: { uz: "Beshariq tumani", ru: "Бешарыкский р-н" }, lat: 40.436, lng: 70.61, city: false },
+  { id: "buvayda", name: { uz: "Buvayda tumani", ru: "Бувайдинский р-н" }, lat: 40.62, lng: 71.1, city: false },
+  { id: "dangara", name: { uz: "Dangʻara tumani", ru: "Дангаринский р-н" }, lat: 40.58, lng: 70.92, city: false },
+  { id: "fargona-t", name: { uz: "Fargʻona tumani", ru: "Ферганский р-н" }, lat: 40.18, lng: 71.73, city: false },
+  { id: "furqat", name: { uz: "Furqat tumani", ru: "Фуркатский р-н" }, lat: 40.56, lng: 70.78, city: false },
+  { id: "qoshtepa", name: { uz: "Qoʻshtepa tumani", ru: "Куштепинский р-н" }, lat: 40.53, lng: 71.64, city: false },
+  { id: "quva", name: { uz: "Quva tumani", ru: "Кувинский р-н" }, lat: 40.522, lng: 72.072, city: false },
+  { id: "rishton", name: { uz: "Rishton tumani", ru: "Риштанский р-н" }, lat: 40.357, lng: 71.284, city: false },
+  { id: "sox", name: { uz: "Soʻx tumani", ru: "Сохский р-н" }, lat: 39.965, lng: 71.13, city: false },
+  { id: "toshloq", name: { uz: "Toshloq tumani", ru: "Ташлакский р-н" }, lat: 40.48, lng: 71.79, city: false },
+  { id: "uchkoprik", name: { uz: "Uchkoʻprik tumani", ru: "Учкуприкский р-н" }, lat: 40.53, lng: 71.06, city: false },
+  { id: "ozbekiston", name: { uz: "Oʻzbekiston tumani", ru: "Узбекистанский р-н" }, lat: 40.38, lng: 70.82, city: false },
+  { id: "yozyovon", name: { uz: "Yozyovon tumani", ru: "Язъяванский р-н" }, lat: 40.66, lng: 71.68, city: false },
 ] as const;
 
 export type DistrictId = (typeof DISTRICTS)[number]["id"];

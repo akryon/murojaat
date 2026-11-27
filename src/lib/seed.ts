@@ -207,8 +207,8 @@ const T: Record<Category, Tpl[]> = {
 };
 
 const STREETS = [
-  "Amir Temur", "Bunyodkor", "Chilonzor", "Qatortol", "Navoiy", "Shota Rustaveli", "Bogʻishamol",
-  "Farhod", "Muqimiy", "Yangi Sergeli", "Taras Shevchenko", "Mustaqillik", "Qoraqamish", "Lutfiy",
+  "Alisher Navoiy", "Mustaqillik", "Al-Fargʻoniy", "Marg'ilon", "Qoʻqon", "Mashrab", "Furqat",
+  "Bogʻishamol", "Muqimiy", "Bunyodkor", "Yangi hayot", "Ipak yoʻli", "Turkiston", "Navroʻz",
 ];
 
 function rng(seed: number) {
@@ -240,17 +240,24 @@ export async function seedDemo(tx: postgres.TransactionSql) {
     ...Array(5).fill("housing"), ...Array(3).fill("gas"), ...Array(3).fill("other"),
   ];
   // Some districts get noticeably worse service so the analytics has a story.
-  const slowDistricts = new Set(["sergeli", "yangihayot", "bektemir"]);
+  const slowDistricts = new Set(["buvayda", "furqat", "yozyovon", "quvasoy-sh"]);
+  // Most reports come from the cities, where most people live and where the MVP is piloted.
+  const districtPool = [
+    ...Array(16).fill("fargona-sh"), ...Array(7).fill("qoqon-sh"), ...Array(6).fill("margilon-sh"),
+    ...Array(3).fill("quvasoy-sh"), ...DISTRICTS.filter((d) => !d.city).flatMap((d) => [d.id, d.id]),
+  ] as string[];
 
   let codeN = 0;
   const code = () => `OV-D${String(++codeN).padStart(4, "0")}`;
 
-  for (let i = 0; i < 72; i++) {
+  for (let i = 0; i < 80; i++) {
     const category = pick(weighted);
     const tpl = pick(T[category]);
-    const district = DISTRICTS[Math.floor(r() * DISTRICTS.length)];
-    const lat = district.lat + (r() - 0.5) * 0.03;
-    const lng = district.lng + (r() - 0.5) * 0.04;
+    const did = pick(districtPool);
+    const district = DISTRICTS.find((d) => d.id === did)!;
+    const spread = district.city ? 0.035 : 0.05;
+    const lat = district.lat + (r() - 0.5) * spread;
+    const lng = district.lng + (r() - 0.5) * spread * 1.3;
     let ageH = Math.floor(r() * 24 * 40) + 2;
     let createdAt = now - ageH * H;
     const reportsN = Math.max(1, Math.floor(r() ** 2.2 * 14)) + (tpl.priority === "urgent" ? 2 : 0);
@@ -297,7 +304,7 @@ export async function seedDemo(tx: postgres.TransactionSql) {
         insert into reports (code, issue_id, text, lang, lat, lng, address, ai_source, ai_confidence,
           rating, rating_comment, created_at, is_demo)
         values (${code()}, ${id}, ${t.text}, ${t.lang}, ${lat + (r() - 0.5) * 0.002},
-          ${lng + (r() - 0.5) * 0.002}, ${`${street} koʻchasi, ${district.name.uz}`}, 'demo',
+          ${lng + (r() - 0.5) * 0.002}, ${`${district.name.uz}, ${street} koʻchasi`}, 'demo',
           ${0.75 + r() * 0.24}, ${rating}, ${rating ? pick(RATING_COMMENTS) : null}, ${new Date(at)}, true)`;
     }
 

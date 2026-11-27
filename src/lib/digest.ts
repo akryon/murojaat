@@ -32,8 +32,8 @@ export async function dailyDigest(lang: Lang): Promise<{ lines: string[]; source
         : "Bu hafta hech bir toifa sezilarli oʻsmadi.",
     dist && dist.overdue > 0
       ? ru
-        ? `Больше всего просрочек в районе ${districtName(dist.district, lang)}: ${dist.overdue}${dist.avg_rating ? `, оценка жителей ${dist.avg_rating.toFixed(1)}` : ""}.`
-        : `Eng koʻp muddati oʻtganlar ${districtName(dist.district, lang)} tumanida: ${dist.overdue} ta${dist.avg_rating ? `, aholi bahosi ${dist.avg_rating.toFixed(1)}` : ""}.`
+        ? `Больше всего просрочек: ${districtName(dist.district, lang)}: ${dist.overdue}${dist.avg_rating ? `, оценка жителей ${dist.avg_rating.toFixed(1)}` : ""}.`
+        : `Eng koʻp muddati oʻtganlar — ${districtName(dist.district, lang)}: ${dist.overdue} ta${dist.avg_rating ? `, aholi bahosi ${dist.avg_rating.toFixed(1)}` : ""}.`
       : ru ? "Просроченных проблем нет." : "Muddati oʻtgan muammolar yoʻq.",
     ru
       ? `На сегодня: закрыть ${late.n} просроченных проблем — это ответ сразу ${late.reports} жителям.`
@@ -42,7 +42,7 @@ export async function dailyDigest(lang: Lang): Promise<{ lines: string[]; source
 
   let result: { lines: string[]; source: "claude" | "rules" } = { lines, source: "rules" };
   if (aiEnabled()) {
-    const facts = `Данные службы обращений г. Ташкента на сегодня:\n${lines.join("\n")}\nКатегории (открыто/за 7 дней/за прошлые 7 дней): ${cats
+    const facts = `Данные службы обращений Ферганской области на сегодня:\n${lines.join("\n")}\nКатегории (открыто/за 7 дней/за прошлые 7 дней): ${cats
       .map((c) => `${c.category} ${c.open}/${c.last7}/${c.prev7}`)
       .join(", ")}\n\nНапиши сводку на ${ru ? "русском" : "узбекском (латиница)"} языке.`;
     const d = await writeDigest(facts);

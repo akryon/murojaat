@@ -59,7 +59,7 @@ export function MapExplorer({ issues, L }: { issues: MapIssue[]; L: Labels }) {
           ))}
       </div>
       <div className="mt-4 h-[62vh] min-h-[420px] overflow-hidden rounded-[22px] border border-line bg-card">
-        <CityMap issues={shown} zoom={12} popupLabels={L} />
+        <CityMap issues={shown} zoom={9} popupLabels={L} />
       </div>
     </div>
   );

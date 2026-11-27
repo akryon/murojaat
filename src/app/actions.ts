@@ -24,7 +24,7 @@ export async function submitReport(payload: {
   const text = (payload.text ?? "").trim();
   if (text.length < 15 || text.length > 2000) return { ok: false, error: "text" };
   if (!Number.isFinite(payload.lat) || !Number.isFinite(payload.lng)) return { ok: false, error: "place" };
-  if (Math.abs(payload.lat - 41.3) > 1.5 || Math.abs(payload.lng - 69.25) > 2) return { ok: false, error: "place" };
+  if (Math.abs(payload.lat - 40.4) > 1.2 || Math.abs(payload.lng - 71.4) > 1.8) return { ok: false, error: "place" };
   const photo = payload.photo && payload.photo.length < 3_000_000 && payload.photo.startsWith("data:image/") ? payload.photo : null;
   try {
     const r = await createReport({

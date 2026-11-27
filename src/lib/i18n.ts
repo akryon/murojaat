@@ -20,7 +20,7 @@ const dict = {
   },
   hero_cta: { uz: "Murojaat yuborish", ru: "Подать обращение" },
   hero_cta2: { uz: "Shahar xaritasini ochish", ru: "Открыть карту города" },
-  hero_map_caption: { uz: "Toshkent: ochiq va hal qilingan muammolar", ru: "Ташкент: открытые и решённые проблемы" },
+  hero_map_caption: { uz: "Fargʻona viloyati: ochiq va hal qilingan muammolar", ru: "Ферганская область: открытые и решённые проблемы" },
 
   stat_reports: { uz: "murojaat", ru: "обращений" },
   stat_issues: { uz: "alohida muammo", ru: "отдельных проблем" },
@@ -56,7 +56,7 @@ const dict = {
   },
   why_merged: { uz: "takroriy shikoyat birlashtirildi", ru: "повторных жалоб объединено" },
 
-  districts_title: { uz: "Tumanlar reytingi", ru: "Рейтинг районов" },
+  districts_title: { uz: "Shahar va tumanlar reytingi", ru: "Рейтинг городов и районов" },
   districts_lead: {
     uz: "Muammolarning qancha qismi hal qilingani va muddati oʻtganlar soni boʻyicha.",
     ru: "По доле решённых проблем и числу просроченных.",
@@ -85,7 +85,7 @@ const dict = {
   f_place_hint: { uz: "Xaritani bosing yoki joylashuvimni aniqlang.", ru: "Нажмите на карту или определите моё местоположение." },
   f_locate: { uz: "Joylashuvimni aniqlash", ru: "Определить местоположение" },
   f_address: { uz: "Manzil yoki moʻljal", ru: "Адрес или ориентир" },
-  f_address_ph: { uz: "Masalan: Chilonzor 9-kvartal, 14-uy", ru: "Например: Чиланзар, 9-й квартал, дом 14" },
+  f_address_ph: { uz: "Masalan: Fargʻona, Al-Fargʻoniy koʻchasi, 14-uy", ru: "Например: Фергана, ул. Аль-Фергани, дом 14" },
   f_photo: { uz: "Rasm", ru: "Фото" },
   f_photo_add: { uz: "Rasm qoʻshish", ru: "Добавить фото" },
   f_photo_remove: { uz: "Olib tashlash", ru: "Убрать" },
@@ -143,7 +143,7 @@ const dict = {
   legend_overdue: { uz: "Muddati oʻtgan", ru: "Просрочена" },
   legend_resolved: { uz: "Hal qilingan", ru: "Решена" },
   filter_all: { uz: "Hammasi", ru: "Все" },
-  col_district: { uz: "Tuman", ru: "Район" },
+  col_district: { uz: "Shahar / tuman", ru: "Город / район" },
   col_resolved: { uz: "Hal qilingan", ru: "Решено" },
   col_open: { uz: "Ochiq", ru: "Открыто" },
   col_overdue: { uz: "Muddati oʻtgan", ru: "Просрочено" },

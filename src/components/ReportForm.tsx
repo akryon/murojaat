@@ -159,7 +159,7 @@ export function ReportForm({ lang, L }: { lang: "uz" | "ru"; L: Labels }) {
             error === L.f_err_place ? "border-pom" : "border-line"
           }`}
         >
-          <CityMap zoom={12} pick={pick} flyTo={fly} onPick={(lat, lng) => setPick([lat, lng])} />
+          <CityMap zoom={13} center={[40.386, 71.786]} pick={pick} flyTo={fly} onPick={(lat, lng) => setPick([lat, lng])} />
         </div>
         {pick && (
           <p className="mt-2 text-[13px] text-muted tnum">

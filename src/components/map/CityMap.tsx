@@ -18,7 +18,7 @@ export type MapIssue = {
   due_at: string;
 };
 
-const TASHKENT: [number, number] = [41.295, 69.265];
+const REGION: [number, number] = [40.43, 71.45];
 
 function pulseIcon(color: string, size: number) {
   return L.divIcon({
@@ -65,7 +65,7 @@ export default function CityMap({
   flyTo = null,
   popupLabels,
   className = "h-full w-full",
-  center = TASHKENT,
+  center = REGION,
 }: {
   issues?: MapIssue[];
   interactive?: boolean;
