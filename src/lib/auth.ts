@@ -1,0 +1,30 @@
+import { cookies } from "next/headers";
+import { createHash } from "node:crypto";
+
+const COOKIE = "ovoz_admin";
+
+function token() {
+  const pw = process.env.ADMIN_PASSWORD || "ovoz-demo-2026";
+  return createHash("sha256").update(`ovoz:${pw}`).digest("hex");
+}
+
+export async function isAdmin() {
+  return (await cookies()).get(COOKIE)?.value === token();
+}
+
+export async function login(password: string) {
+  const pw = process.env.ADMIN_PASSWORD || "ovoz-demo-2026";
+  if (password !== pw) return false;
+  (await cookies()).set(COOKIE, token(), {
+    httpOnly: true,
+    sameSite: "lax",
+    secure: process.env.NODE_ENV === "production",
+    path: "/",
+    maxAge: 60 * 60 * 24 * 7,
+  });
+  return true;
+}
+
+export async function logout() {
+  (await cookies()).delete(COOKIE);
+}

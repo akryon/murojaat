@@ -256,3 +256,14 @@ export async function recentReports(limit = 8) {
     from reports r join issues i on i.id = r.issue_id
     order by r.created_at desc limit ${limit}`;
 }
+
+export async function agencyDiscipline() {
+  await ready();
+  return sql<{ category: string; closed: number; ontime: number; open_late: number; avg_hours: number | null }[]>`
+    select category,
+      count(*) filter (where status = 'resolved')::int as closed,
+      count(*) filter (where status = 'resolved' and resolved_at <= due_at)::int as ontime,
+      count(*) filter (where status in ${sql(OPEN_STATUSES)} and due_at < now())::int as open_late,
+      avg(extract(epoch from (resolved_at - created_at)) / 3600) filter (where status = 'resolved')::float as avg_hours
+    from issues group by category`;
+}

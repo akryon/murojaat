@@ -251,12 +251,12 @@ export async function seedDemo(tx: postgres.TransactionSql) {
     const district = DISTRICTS[Math.floor(r() * DISTRICTS.length)];
     const lat = district.lat + (r() - 0.5) * 0.03;
     const lng = district.lng + (r() - 0.5) * 0.04;
-    const ageH = Math.floor(r() * 24 * 40) + 2;
-    const createdAt = now - ageH * H;
+    let ageH = Math.floor(r() * 24 * 40) + 2;
+    let createdAt = now - ageH * H;
     const reportsN = Math.max(1, Math.floor(r() ** 2.2 * 14)) + (tpl.priority === "urgent" ? 2 : 0);
     let priority: Priority = tpl.priority ?? "normal";
     if (priority === "normal" && reportsN >= 6) priority = "high";
-    const due = createdAt + slaHours(category, priority) * H;
+    let due = createdAt + slaHours(category, priority) * H;
     const slow = slowDistricts.has(district.id);
 
     // Older issues are more likely to be closed; slow districts close less.
@@ -266,6 +266,13 @@ export async function seedDemo(tx: postgres.TransactionSql) {
     if (roll < closeChance) status = r() < 0.06 ? "rejected" : "resolved";
     else status = pick(["new", "assigned", "in_progress", "in_progress"] as Status[]);
     if (ageH < 6) status = "new";
+    // Open issues are recent: a few slip past their deadline, most are within it.
+    if (status !== "resolved" && status !== "rejected") {
+      ageH = Math.max(2, Math.round(slaHours(category, priority) * (0.1 + r() * (slow ? 2.4 : 1.4))));
+      createdAt = now - ageH * H;
+      due = createdAt + slaHours(category, priority) * H;
+      if (ageH < 6) status = "new";
+    }
 
     const span = Math.max(2, Math.min(ageH - 1, slaHours(category, priority) * (slow ? 2.2 : 0.8) * (0.4 + r())));
     const resolvedAt = status === "resolved" || status === "rejected" ? createdAt + span * H : null;
