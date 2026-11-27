@@ -1,0 +1,258 @@
+import { sql, ready, trackingCode } from "./db";
+import { analyzeReport, findDuplicate, type Analysis, type Candidate } from "./ai";
+import { nearestDistrict, slaHours, type Priority, type Status, OPEN_STATUSES } from "./domain";
+
+export type Issue = {
+  id: number;
+  category: string;
+  district: string;
+  lat: number;
+  lng: number;
+  title_uz: string;
+  title_ru: string;
+  summary: string;
+  priority: Priority;
+  status: Status;
+  report_count: number;
+  created_at: Date;
+  updated_at: Date;
+  due_at: Date;
+  resolved_at: Date | null;
+  is_demo: boolean;
+};
+
+export type Report = {
+  id: number;
+  code: string;
+  issue_id: number;
+  text: string;
+  lang: string;
+  photo: string | null;
+  lat: number;
+  lng: number;
+  address: string | null;
+  contact: string | null;
+  ai_source: string;
+  ai_confidence: number | null;
+  rating: number | null;
+  rating_comment: string | null;
+  created_at: Date;
+  is_demo: boolean;
+};
+
+export type Event = { id: number; issue_id: number; status: Status | null; note: string | null; actor: string; created_at: Date };
+
+const DIST = (lat: number, lng: number) => sql`
+  6371000 * 2 * asin(sqrt(
+    power(sin(radians(lat - ${lat}) / 2), 2) +
+    cos(radians(${lat})) * cos(radians(lat)) * power(sin(radians(lng - ${lng}) / 2), 2)
+  ))`;
+
+export async function createReport(input: {
+  text: string;
+  lang: string;
+  lat: number;
+  lng: number;
+  photo?: string | null;
+  address?: string | null;
+  contact?: string | null;
+}): Promise<{ code: string; issueId: number; analysis: Analysis; merged: boolean; reportCount: number }> {
+  await ready();
+  const analysis = await analyzeReport({ text: input.text, photo: input.photo, address: input.address });
+
+  const candidates = (await sql<Candidate[]>`
+    select id, category, title_ru, summary, ${DIST(input.lat, input.lng)} as distance_m
+    from issues
+    where status in ${sql(OPEN_STATUSES)}
+      and abs(lat - ${input.lat}) < 0.01 and abs(lng - ${input.lng}) < 0.013
+    order by distance_m asc
+    limit 6`).filter((c) => c.distance_m < 600);
+
+  const dupId = await findDuplicate(input.text, analysis, candidates);
+  const code = trackingCode();
+  const now = new Date();
+
+  return sql.begin(async (tx) => {
+    let issueId: number;
+    let reportCount = 1;
+    if (dupId) {
+      const [row] = await tx<{ id: number; report_count: number; priority: Priority; category: string; created_at: Date }[]>`
+        update issues set report_count = report_count + 1, updated_at = now()
+        where id = ${dupId} returning id, report_count, priority, category, created_at`;
+      issueId = row.id;
+      reportCount = row.report_count;
+      // Many people reporting the same thing raises priority automatically.
+      const rank = { normal: 0, high: 1, urgent: 2 } as const;
+      let next: Priority = rank[analysis.priority] > rank[row.priority] ? analysis.priority : row.priority;
+      if (next === "normal" && reportCount >= 5) next = "high";
+      if (next !== row.priority) {
+        const due = new Date(row.created_at.getTime() + slaHours(row.category as never, next) * 3600_000);
+        await tx`update issues set priority = ${next}, due_at = least(due_at, ${due}) where id = ${issueId}`;
+        await tx`insert into events (issue_id, note, actor) values (${issueId},
+          ${`Приоритет повышен до «${next === "urgent" ? "срочно" : "высокий"}»: ${reportCount} обращений по одной проблеме`}, 'ai')`;
+      } else {
+        await tx`insert into events (issue_id, note, actor) values (${issueId},
+          ${`Новое обращение объединено с этой проблемой (всего ${reportCount})`}, 'ai')`;
+      }
+    } else {
+      const due = new Date(now.getTime() + slaHours(analysis.category, analysis.priority) * 3600_000);
+      const [row] = await tx<{ id: number }[]>`
+        insert into issues (category, district, lat, lng, title_uz, title_ru, summary, priority, status, due_at)
+        values (${analysis.category}, ${nearestDistrict(input.lat, input.lng)}, ${input.lat}, ${input.lng},
+          ${analysis.title_uz}, ${analysis.title_ru}, ${analysis.summary}, ${analysis.priority}, 'new', ${due})
+        returning id`;
+      issueId = row.id;
+      await tx`insert into events (issue_id, status, note, actor) values (${issueId}, 'new',
+        ${`ИИ определил категорию и исполнителя. ${analysis.reason}`}, 'ai')`;
+    }
+    await tx`
+      insert into reports (code, issue_id, text, lang, photo, lat, lng, address, contact, ai_source, ai_confidence)
+      values (${code}, ${issueId}, ${input.text}, ${input.lang}, ${input.photo ?? null}, ${input.lat}, ${input.lng},
+        ${input.address ?? null}, ${input.contact ?? null}, ${analysis.source}, ${analysis.confidence})`;
+    return { code, issueId, analysis, merged: Boolean(dupId), reportCount };
+  });
+}
+
+export async function getByCode(code: string) {
+  await ready();
+  const [report] = await sql<Report[]>`select * from reports where code = ${code.trim().toUpperCase()}`;
+  if (!report) return null;
+  const [issue] = await sql<Issue[]>`select * from issues where id = ${report.issue_id}`;
+  const events = await sql<Event[]>`select * from events where issue_id = ${issue.id} order by created_at asc, id asc`;
+  return { report, issue, events };
+}
+
+export async function rateReport(code: string, rating: number, comment: string | null) {
+  await ready();
+  const [r] = await sql<{ issue_id: number }[]>`
+    update reports set rating = ${rating}, rating_comment = ${comment}
+    where code = ${code} returning issue_id`;
+  if (r) {
+    await sql`insert into events (issue_id, note, actor) values (${r.issue_id},
+      ${`Заявитель оценил решение: ${rating}/5${comment ? ` — «${comment}»` : ""}`}, 'citizen')`;
+    if (rating <= 2) {
+      await sql`update issues set status = 'in_progress', resolved_at = null, updated_at = now()
+        where id = ${r.issue_id} and status = 'resolved'`;
+      await sql`insert into events (issue_id, status, note, actor) values (${r.issue_id}, 'in_progress',
+        'Заявитель не подтвердил решение — проблема переоткрыта', 'system')`;
+    }
+  }
+}
+
+// ---------- public stats ----------
+
+export async function mapIssues() {
+  await ready();
+  return sql<Pick<Issue, "id" | "category" | "district" | "lat" | "lng" | "title_uz" | "title_ru" | "status" | "priority" | "report_count" | "created_at" | "due_at">[]>`
+    select id, category, district, lat, lng, title_uz, title_ru, status, priority, report_count, created_at, due_at
+    from issues order by created_at desc`;
+}
+
+export type DistrictRow = {
+  district: string;
+  total: number;
+  open: number;
+  resolved: number;
+  overdue: number;
+  reports: number;
+  avg_hours: number | null;
+  avg_rating: number | null;
+};
+
+export async function districtStats() {
+  await ready();
+  return sql<DistrictRow[]>`
+    select i.district,
+      count(*)::int as total,
+      count(*) filter (where status in ${sql(OPEN_STATUSES)})::int as open,
+      count(*) filter (where status = 'resolved')::int as resolved,
+      count(*) filter (where status in ${sql(OPEN_STATUSES)} and due_at < now())::int as overdue,
+      sum(report_count)::int as reports,
+      avg(extract(epoch from (resolved_at - created_at)) / 3600) filter (where status = 'resolved')::float as avg_hours,
+      (select avg(rating)::float from reports r join issues j on j.id = r.issue_id where j.district = i.district and r.rating is not null) as avg_rating
+    from issues i group by i.district`;
+}
+
+export async function totals() {
+  await ready();
+  const [t] = await sql<{ issues: number; reports: number; resolved: number; open: number; overdue: number; merged: number; avg_hours: number | null; avg_rating: number | null; demo: number }[]>`
+    select
+      (select count(*)::int from issues) as issues,
+      (select count(*)::int from reports) as reports,
+      (select count(*)::int from issues where status = 'resolved') as resolved,
+      (select count(*)::int from issues where status in ${sql(OPEN_STATUSES)}) as open,
+      (select count(*)::int from issues where status in ${sql(OPEN_STATUSES)} and due_at < now()) as overdue,
+      (select (count(*) - count(distinct issue_id))::int from reports) as merged,
+      (select avg(extract(epoch from (resolved_at - created_at)) / 3600)::float from issues where status = 'resolved') as avg_hours,
+      (select avg(rating)::float from reports where rating is not null) as avg_rating,
+      (select count(*)::int from issues where is_demo) as demo`;
+  return t;
+}
+
+// ---------- agency dashboard ----------
+
+export async function listIssues(f: { status?: string; category?: string; district?: string; sort?: string }) {
+  await ready();
+  const conds = [sql`true`];
+  if (f.status === "open") conds.push(sql`status in ${sql(OPEN_STATUSES)}`);
+  else if (f.status === "overdue") conds.push(sql`status in ${sql(OPEN_STATUSES)} and due_at < now()`);
+  else if (f.status) conds.push(sql`status = ${f.status}`);
+  if (f.category) conds.push(sql`category = ${f.category}`);
+  if (f.district) conds.push(sql`district = ${f.district}`);
+  const where = conds.reduce((a, b) => sql`${a} and ${b}`);
+  const order =
+    f.sort === "new" ? sql`created_at desc` :
+    f.sort === "reports" ? sql`report_count desc, created_at desc` :
+    sql`case when status in ('resolved','rejected') then 1 else 0 end,
+        case priority when 'urgent' then 0 when 'high' then 1 else 2 end,
+        due_at asc`;
+  return sql<Issue[]>`select * from issues where ${where} order by ${order} limit 200`;
+}
+
+export async function getIssue(id: number) {
+  await ready();
+  const [issue] = await sql<Issue[]>`select * from issues where id = ${id}`;
+  if (!issue) return null;
+  const reports = await sql<Report[]>`select * from reports where issue_id = ${id} order by created_at asc`;
+  const events = await sql<Event[]>`select * from events where issue_id = ${id} order by created_at asc, id asc`;
+  return { issue, reports, events };
+}
+
+export async function setStatus(id: number, status: Status, note: string | null) {
+  await ready();
+  const closing = status === "resolved" || status === "rejected";
+  await sql`update issues set status = ${status}, updated_at = now(),
+    resolved_at = ${closing ? sql`now()` : null}
+    where id = ${id}`;
+  await sql`insert into events (issue_id, status, note, actor) values (${id}, ${status}, ${note}, 'operator')`;
+}
+
+export async function categoryStats() {
+  await ready();
+  return sql<{ category: string; total: number; open: number; reports: number; last7: number; prev7: number }[]>`
+    select category,
+      count(*)::int as total,
+      count(*) filter (where status in ${sql(OPEN_STATUSES)})::int as open,
+      sum(report_count)::int as reports,
+      count(*) filter (where created_at > now() - interval '7 days')::int as last7,
+      count(*) filter (where created_at between now() - interval '14 days' and now() - interval '7 days')::int as prev7
+    from issues group by category order by reports desc`;
+}
+
+export async function dailyVolume(days = 30) {
+  await ready();
+  return sql<{ day: string; reports: number; resolved: number }[]>`
+    with d as (select generate_series(current_date - ${days - 1}::int, current_date, '1 day')::date as day)
+    select to_char(d.day, 'DD.MM') as day,
+      (select count(*)::int from reports r where r.created_at::date = d.day) as reports,
+      (select count(*)::int from issues i where i.resolved_at::date = d.day and i.status = 'resolved') as resolved
+    from d order by d.day`;
+}
+
+export async function recentReports(limit = 8) {
+  await ready();
+  return sql<(Report & { category: string; title_ru: string; title_uz: string; district: string })[]>`
+    select r.*, i.category, i.title_ru, i.title_uz, i.district
+    from reports r join issues i on i.id = r.issue_id
+    order by r.created_at desc limit ${limit}`;
+}
