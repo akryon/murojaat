@@ -53,6 +53,6 @@ npm run dev
 
 1. Загрузить репозиторий на GitHub.
 2. На vercel.com: **Add New → Project →** выбрать репозиторий.
-3. В проекте: **Storage → Create Database → Neon (Postgres)**. Переменная `DATABASE_URL` добавится сама.
+3. В проекте: **Storage → Create Database → Neon (Postgres)**, регион Frankfurt. Переменная `DATABASE_URL` добавится сама.
 4. **Settings → Environment Variables:** добавить `ANTHROPIC_API_KEY` и `ADMIN_PASSWORD`.
 5. **Deploy.** Первое открытие сайта создаст таблицы и демо-данные.

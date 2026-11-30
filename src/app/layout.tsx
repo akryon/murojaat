@@ -8,6 +8,8 @@ export const metadata: Metadata = {
   icons: { icon: "/icon.svg" },
 };
 
+export const maxDuration = 60;
+
 export const viewport: Viewport = { themeColor: "#1e4fd8" };
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {

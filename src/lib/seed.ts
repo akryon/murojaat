@@ -247,6 +247,8 @@ export async function seedDemo(tx: postgres.TransactionSql) {
     ...Array(3).fill("quvasoy-sh"), ...DISTRICTS.filter((d) => !d.city).flatMap((d) => [d.id, d.id]),
   ] as string[];
 
+  const reportRows: Record<string, unknown>[] = [];
+  const eventRows: Record<string, unknown>[] = [];
   let codeN = 0;
   const code = () => `OV-D${String(++codeN).padStart(4, "0")}`;
 
@@ -300,17 +302,16 @@ export async function seedDemo(tx: postgres.TransactionSql) {
       const at = createdAt + (k === 0 ? 0 : r() * Math.max(1, (resolvedAt ?? now) - createdAt));
       const rated = status === "resolved" && k === 0 && r() < 0.75;
       const rating = rated ? (slow ? pick([2, 3, 3, 4]) : pick([4, 5, 5, 3])) : null;
-      await tx`
-        insert into reports (code, issue_id, text, lang, lat, lng, address, ai_source, ai_confidence,
-          rating, rating_comment, created_at, is_demo)
-        values (${code()}, ${id}, ${t.text}, ${t.lang}, ${lat + (r() - 0.5) * 0.002},
-          ${lng + (r() - 0.5) * 0.002}, ${`${district.name.uz}, ${street} koʻchasi`}, 'demo',
-          ${0.75 + r() * 0.24}, ${rating}, ${rating ? pick(RATING_COMMENTS) : null}, ${new Date(at)}, true)`;
+      reportRows.push({
+        code: code(), issue_id: id, text: t.text, lang: t.lang,
+        lat: lat + (r() - 0.5) * 0.002, lng: lng + (r() - 0.5) * 0.002,
+        address: `${district.name.uz}, ${street} koʻchasi`, ai_source: "demo", ai_confidence: 0.75 + r() * 0.24,
+        rating, rating_comment: rating ? pick(RATING_COMMENTS) : null, created_at: new Date(at), is_demo: true,
+      });
     }
 
     const agency = CATEGORIES[category].agency.ru;
-    await tx`insert into events (issue_id, status, note, actor, created_at)
-      values (${id}, 'new', ${"Обращение принято, ИИ определил категорию и исполнителя"}, 'ai', ${new Date(createdAt)})`;
+    eventRows.push({ issue_id: id, status: "new", note: "Обращение принято, ИИ определил категорию и исполнителя", actor: "ai", created_at: new Date(createdAt) });
     const steps: Status[] = status === "new" ? [] :
       status === "assigned" ? ["assigned"] :
       status === "in_progress" ? ["assigned", "in_progress"] :
@@ -324,8 +325,11 @@ export async function seedDemo(tx: postgres.TransactionSql) {
         st === "in_progress" ? "Бригада выехала на место" :
         st === "resolved" ? "Работы выполнены, фотоотчёт приложен" :
         "Не относится к компетенции, перенаправлено заявителю";
-      await tx`insert into events (issue_id, status, note, actor, created_at)
-        values (${id}, ${st}, ${note}, 'operator', ${new Date(at)})`;
+      eventRows.push({ issue_id: id, status: st, note, actor: "operator", created_at: new Date(at) });
     }
   }
+  // Bulk inserts keep the first-run seed fast even when the database is far away.
+  for (let i = 0; i < reportRows.length; i += 200) await tx`insert into reports ${tx(reportRows.slice(i, i + 200) as never)}`;
+  for (let i = 0; i < eventRows.length; i += 200) await tx`insert into events ${tx(eventRows.slice(i, i + 200) as never)}`;
+
 }

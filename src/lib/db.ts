@@ -17,6 +17,9 @@ function makeClient() {
     max: 5,
     ssl: local ? false : "require",
     idle_timeout: 20,
+    connect_timeout: 15,
+    // Pooled serverless Postgres (Neon/Supabase pooler) does not support prepared statements.
+    prepare: false,
     onnotice: () => {},
   });
 }

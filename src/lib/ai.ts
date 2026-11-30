@@ -18,7 +18,7 @@ const MODEL = process.env.AI_MODEL || "claude-haiku-5-5";
 
 function client() {
   const key = process.env.ANTHROPIC_API_KEY;
-  return key ? new Anthropic({ apiKey: key }) : null;
+  return key ? new Anthropic({ apiKey: key, timeout: 25_000, maxRetries: 1 }) : null;
 }
 
 export const aiEnabled = () => Boolean(process.env.ANTHROPIC_API_KEY);
