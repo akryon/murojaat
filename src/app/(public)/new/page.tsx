@@ -10,7 +10,7 @@ export default async function NewReport() {
   const keys = [
     "f_text", "f_text_ph", "f_text_hint", "f_place", "f_place_hint", "f_locate", "f_address", "f_address_ph",
     "f_photo", "f_photo_add", "f_photo_remove", "f_contact", "f_contact_hint", "f_optional", "f_send", "f_sending",
-    "f_err_text", "f_err_place", "f_err_server", "f_err_geo",
+    "f_err_text", "f_err_place", "f_err_server", "f_err_geo", "ai_title", "ai_s1", "ai_s2", "ai_s3", "ai_s4",
   ] as const;
   const L = Object.fromEntries(keys.map((k) => [k, tt(k)])) as Record<(typeof keys)[number], string>;
   return (

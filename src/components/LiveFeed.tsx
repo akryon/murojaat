@@ -14,11 +14,11 @@ export function LiveFeed({ items, lang }: { items: FeedItem[]; lang: Lang }) {
   const tt = t(lang);
   return (
     <ul className="grid gap-x-8 sm:grid-cols-2">
-      {items.map((e) => {
+      {items.map((e, idx) => {
         const k = KIND[e.kind];
         const Icon = k.icon;
         return (
-          <li key={e.id} className="flex items-center gap-3 border-b border-line/70 py-3.5">
+          <li key={e.id} className="anim-fade-up flex items-center gap-3 border-b border-line/70 py-3.5" style={{ animationDelay: `${0.06 * idx}s` }}>
             <span className={`grid h-9 w-9 shrink-0 place-items-center rounded-full ${k.cls}`}>
               <Icon className="h-4 w-4" />
             </span>

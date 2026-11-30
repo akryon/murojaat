@@ -91,3 +91,58 @@ body {
   background: currentColor;
   animation: ping-soft 2.2s cubic-bezier(0, 0, 0.2, 1) infinite;
 }
+
+/* ---------- Motion: a few orchestrated moments, all disabled by reduced-motion above ---------- */
+@keyframes fade-up {
+  from { opacity: 0; transform: translateY(10px); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes grow-x {
+  from { transform: scaleX(0); }
+  to { transform: scaleX(1); }
+}
+@keyframes pop-in {
+  0% { opacity: 0; transform: scale(0.2); }
+  70% { opacity: 1; transform: scale(1.25); }
+  100% { opacity: 1; transform: scale(1); }
+}
+@keyframes overlay-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@keyframes card-in {
+  from { opacity: 0; transform: translateY(16px) scale(0.98); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes scan {
+  0% { transform: translateX(-100%); }
+  100% { transform: translateX(250%); }
+}
+.anim-fade-up { animation: fade-up 0.55s cubic-bezier(0.2, 0.7, 0.2, 1) both; }
+.anim-grow-x { transform-origin: left; animation: grow-x 0.7s cubic-bezier(0.2, 0.7, 0.2, 1) both; }
+.anim-overlay { animation: overlay-in 0.25s ease-out both; }
+.anim-card { animation: card-in 0.45s cubic-bezier(0.2, 0.7, 0.2, 1) both; }
+.scan-bar::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  width: 40%;
+  background: linear-gradient(90deg, transparent, rgb(127 224 231 / 0.9), transparent);
+  animation: scan 1.3s ease-in-out infinite;
+}
+
+/* Map markers appear one after another when a map loads */
+.map-pop .leaflet-overlay-pane path.leaflet-interactive,
+.map-pop .leaflet-marker-pane > div > span {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: pop-in 0.5s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+.map-pop .leaflet-overlay-pane path:nth-child(6n + 1) { animation-delay: 0.15s; }
+.map-pop .leaflet-overlay-pane path:nth-child(6n + 2) { animation-delay: 0.3s; }
+.map-pop .leaflet-overlay-pane path:nth-child(6n + 3) { animation-delay: 0.45s; }
+.map-pop .leaflet-overlay-pane path:nth-child(6n + 4) { animation-delay: 0.6s; }
+.map-pop .leaflet-overlay-pane path:nth-child(6n + 5) { animation-delay: 0.75s; }
+.map-pop .leaflet-overlay-pane path:nth-child(6n) { animation-delay: 0.9s; }
+.map-pop .leaflet-marker-pane > div:nth-child(odd) > span { animation-delay: 1s; }
+.map-pop .leaflet-marker-pane > div:nth-child(even) > span { animation-delay: 1.2s; }

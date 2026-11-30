@@ -43,7 +43,7 @@ export default async function TrackPage({
   return (
     <div className="mx-auto max-w-6xl px-5 py-10 lg:py-14">
       {sp.new && (
-        <div className="mb-8 rounded-[22px] bg-ink p-6 text-white sm:p-8">
+        <div className="anim-card mb-8 rounded-[22px] bg-ink p-6 text-white sm:p-8">
           <div className="flex items-center gap-2 text-[15px] text-[#7fe0e7]">
             <CheckCircle2 className="h-5 w-5" /> {tt("sent_title")}
           </div>
@@ -140,21 +140,21 @@ export default async function TrackPage({
               <Sparkles className="h-4.5 w-4.5 text-cobalt" /> {tt("ai_read")}
             </h2>
             <dl className="mt-4 grid gap-x-6 gap-y-4 text-[14px] sm:grid-cols-2">
-              <div>
+              <div className="anim-fade-up" style={{ animationDelay: "1.15s" }}>
                 <dt className="text-muted">{tt("ai_category")}</dt>
                 <dd className="mt-0.5 font-medium">{cat.name[lang]}</dd>
               </div>
-              <div>
+              <div className="anim-fade-up" style={{ animationDelay: "1.40s" }}>
                 <dt className="text-muted">{tt("ai_agency")}</dt>
                 <dd className="mt-0.5 font-medium">{cat.agency[lang]}</dd>
               </div>
-              <div>
+              <div className="anim-fade-up" style={{ animationDelay: "1.65s" }}>
                 <dt className="text-muted">{tt("ai_priority")}</dt>
                 <dd className={`mt-0.5 font-medium ${issue.priority === "urgent" ? "text-pom" : issue.priority === "high" ? "text-[#8a5c00]" : ""}`}>
                   {PRIORITIES[issue.priority][lang]}
                 </dd>
               </div>
-              <div>
+              <div className="anim-fade-up" style={{ animationDelay: "1.90s" }}>
                 <dt className="text-muted">{tt("ai_deadline")}</dt>
                 <dd className="mt-0.5 font-medium tnum">{fmtDate(issue.due_at, lang)}</dd>
               </div>

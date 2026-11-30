@@ -60,7 +60,7 @@ export function MapExplorer({ issues, L, linkPrefix, tall }: { issues: MapIssue[
           ))}
       </div>
       <div className={`mt-4 ${tall ? "h-[72vh]" : "h-[62vh]"} min-h-[420px] overflow-hidden rounded-[22px] border border-line bg-card`}>
-        <CityMap issues={shown} zoom={9} popupLabels={{ ...L, open: L.open_issue }} linkPrefix={linkPrefix} />
+        <CityMap issues={shown} zoom={9} popupLabels={{ ...L, open: L.open_issue }} linkPrefix={linkPrefix} className="map-pop h-full w-full" />
       </div>
     </div>
   );

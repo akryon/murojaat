@@ -22,7 +22,9 @@ export function StatusTrack({ status, events, lang, overdue }: { status: Status;
           done ? "bg-cobalt" : "bg-[#dfe4eb]";
         return (
           <li key={s} className="min-w-0" aria-current={current ? "step" : undefined}>
-            <div className={`h-1.5 rounded-full ${color}`} />
+            <div className="h-1.5 overflow-hidden rounded-full bg-[#dfe4eb]">
+              {done && <div className={`anim-grow-x h-full rounded-full ${color}`} style={{ animationDelay: `${i * 0.35}s` }} />}
+            </div>
             <div className="mt-3 flex items-center gap-1.5">
               {done && !current && <Check className="h-3.5 w-3.5 shrink-0 text-cobalt" strokeWidth={3} />}
               <span className={`truncate text-[13px] sm:text-[14px] ${current ? "font-semibold text-ink" : done ? "text-ink-2" : "text-muted"}`}>

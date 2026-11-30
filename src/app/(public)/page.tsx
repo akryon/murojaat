@@ -5,6 +5,8 @@ import { t, fmtDuration } from "@/lib/i18n";
 import { mapIssues, totals, districtStats, getIssue, sql_topIssue } from "@/lib/queries-public";
 import { liveFeed } from "@/lib/queries";
 import { LiveFeed } from "@/components/LiveFeed";
+import { CountUp } from "@/components/CountUp";
+import { AutoRefresh } from "@/components/AutoRefresh";
 import { mapLabels } from "@/lib/labels";
 import { CATEGORIES, districtName, type Category } from "@/lib/domain";
 import { DistrictTable } from "@/components/DistrictTable";
@@ -29,10 +31,10 @@ export default async function Home() {
       {/* Hero: the city itself is the first thing you see */}
       <section className="mx-auto grid max-w-6xl gap-10 px-5 pb-16 pt-10 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)] lg:pt-16">
         <div className="flex flex-col justify-center">
-          <h1 className="font-display text-[34px] font-semibold leading-[1.12] tracking-[-0.025em] text-ink sm:text-[44px]">
+          <h1 className="anim-fade-up font-display text-[34px] font-semibold leading-[1.12] tracking-[-0.025em] text-ink sm:text-[44px]">
             {tt("hero_title")}
           </h1>
-          <p className="mt-6 max-w-[56ch] text-[17px] leading-relaxed text-ink-2">{tt("hero_lead")}</p>
+          <p className="anim-fade-up mt-6 max-w-[56ch] text-[17px] leading-relaxed text-ink-2" style={{ animationDelay: "0.12s" }}>{tt("hero_lead")}</p>
           <div className="mt-8 flex flex-wrap gap-3">
             <Link
               href="/new"
@@ -55,7 +57,7 @@ export default async function Home() {
               [tot.overdue, tt("stat_overdue"), "text-pom"],
             ].map(([n, l, c]) => (
               <div key={String(l)}>
-                <dd className={`font-display text-[26px] font-semibold tnum ${c}`}>{n}</dd>
+                <dd className={`font-display text-[26px] font-semibold tnum ${c}`}><CountUp value={Number(n)} /></dd>
                 <dt className="text-[14px] text-muted">{l}</dt>
               </div>
             ))}
@@ -64,7 +66,7 @@ export default async function Home() {
 
         <figure className="relative overflow-hidden rounded-[28px] border border-line bg-card shadow-[0_24px_60px_-30px_rgb(20_40_71/0.45)]">
           <div className="h-[420px] sm:h-[520px] lg:h-full lg:min-h-[520px]">
-            <CityMap issues={mapData} zoom={9} popupLabels={labels} />
+            <CityMap issues={mapData} zoom={9} popupLabels={labels} className="map-pop h-full w-full" />
           </div>
           <figcaption className="pointer-events-none absolute inset-x-3 bottom-3 z-[500] flex flex-wrap items-center justify-between gap-2 rounded-2xl bg-white/92 px-4 py-3 text-[13px] shadow-sm backdrop-blur">
             <span className="font-medium text-ink">{tt("hero_map_caption")}</span>
@@ -84,6 +86,7 @@ export default async function Home() {
           </span>
           {tt("feed_title")}
         </h2>
+        <AutoRefresh every={20000} />
         <div className="mt-3">
           <LiveFeed items={feed} lang={lang} />
         </div>

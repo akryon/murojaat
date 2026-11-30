@@ -6,11 +6,13 @@ import { Camera, LocateFixed, X, Loader2 } from "lucide-react";
 import { CityMap } from "@/components/map";
 import { submitReport } from "@/app/actions";
 import { compressImage as compress } from "@/lib/compress";
+import { AiOverlay } from "@/components/AiOverlay";
 
 type Labels = Record<
   | "f_text" | "f_text_ph" | "f_text_hint" | "f_place" | "f_place_hint" | "f_locate" | "f_address" | "f_address_ph"
   | "f_photo" | "f_photo_add" | "f_photo_remove" | "f_contact" | "f_contact_hint" | "f_optional" | "f_send"
-  | "f_sending" | "f_err_text" | "f_err_place" | "f_err_server" | "f_err_geo",
+  | "f_sending" | "f_err_text" | "f_err_place" | "f_err_server" | "f_err_geo"
+  | "ai_title" | "ai_s1" | "ai_s2" | "ai_s3" | "ai_s4",
   string
 >;
 
@@ -25,6 +27,7 @@ export function ReportForm({ lang, L }: { lang: "uz" | "ru"; L: Labels }) {
   const [error, setError] = useState<string | null>(null);
   const [locating, setLocating] = useState(false);
   const [pending, start] = useTransition();
+  const [analysing, setAnalysing] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
 
   function locate() {
@@ -51,10 +54,18 @@ export function ReportForm({ lang, L }: { lang: "uz" | "ru"; L: Labels }) {
     if (text.trim().length < 15) return setError(L.f_err_text);
     if (!pick) return setError(L.f_err_place);
     setError(null);
+    setAnalysing(true);
     start(async () => {
-      const r = await submitReport({ text, lat: pick[0], lng: pick[1], address, contact, photo, lang });
+      // Let the steps play for at least ~2.4s so the analysis is readable.
+      const [r] = await Promise.all([
+        submitReport({ text, lat: pick[0], lng: pick[1], address, contact, photo, lang }),
+        new Promise((res) => setTimeout(res, 2400)),
+      ]);
       if (r?.ok) router.push(`/track/${r.code}?new=1`);
-      else setError(r?.error === "text" ? L.f_err_text : r?.error === "place" ? L.f_err_place : L.f_err_server);
+      else {
+        setAnalysing(false);
+        setError(r?.error === "text" ? L.f_err_text : r?.error === "place" ? L.f_err_place : L.f_err_server);
+      }
     });
   }
 
@@ -63,6 +74,8 @@ export function ReportForm({ lang, L }: { lang: "uz" | "ru"; L: Labels }) {
     "mt-2 w-full rounded-xl border border-line bg-card px-4 py-3 text-[15px] text-ink placeholder:text-[#9aa6b8] focus:border-cobalt focus:outline-none focus:ring-4 focus:ring-cobalt/10";
 
   return (
+    <>
+    {analysing && <AiOverlay title={L.ai_title} steps={[L.ai_s1, L.ai_s2, L.ai_s3, L.ai_s4]} />}
     <form onSubmit={submit} className="mt-8 grid gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)]" noValidate>
       <div className="space-y-6">
         <div>
@@ -174,5 +187,6 @@ export function ReportForm({ lang, L }: { lang: "uz" | "ru"; L: Labels }) {
         </div>
       </div>
     </form>
+    </>
   );
 }
