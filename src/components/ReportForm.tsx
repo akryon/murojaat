@@ -1,10 +1,8 @@
 "use client";
 
 import { useEffect, useRef, useState, useTransition } from "react";
-import { useRouter } from "next/navigation";
 import { Camera, LocateFixed, X, Loader2 } from "lucide-react";
 import { CityMap } from "@/components/map";
-import { submitReport } from "@/app/actions";
 import { compressImage as compress } from "@/lib/compress";
 import { AiOverlay } from "@/components/AiOverlay";
 
@@ -17,7 +15,6 @@ type Labels = Record<
 >;
 
 export function ReportForm({ lang, L }: { lang: "uz" | "ru"; L: Labels }) {
-  const router = useRouter();
   const [text, setText] = useState("");
   const [pick, setPick] = useState<[number, number] | null>(null);
   const [fly, setFly] = useState<[number, number] | null>(null);
@@ -73,15 +70,21 @@ export function ReportForm({ lang, L }: { lang: "uz" | "ru"; L: Labels }) {
     start(async () => {
       try {
         // Let the steps play for at least ~2.4s so the analysis is readable.
-        const [r] = await Promise.all([
-          submitReport({ text, lat: pick[0], lng: pick[1], address, contact, photo, lang }),
-          new Promise((res) => setTimeout(res, 2400)),
-        ]);
+        const send = async () => {
+          const res = await fetch("/api/reports", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ text, lat: pick[0], lng: pick[1], address, contact, photo, lang }),
+          });
+          return (await res.json()) as { ok: boolean; code?: string; error?: string };
+        };
+        const [r] = await Promise.all([send(), new Promise((res) => setTimeout(res, 2400))]);
         if (r?.ok) {
           try {
             localStorage.removeItem("mj-draft");
           } catch {}
-          router.push(`/track/${r.code}?new=1`);
+          // Full navigation: works even if the site was redeployed meanwhile.
+          window.location.assign(`/track/${r.code}?new=1`);
         }
         else {
           setAnalysing(false);
