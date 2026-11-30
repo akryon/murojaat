@@ -18,6 +18,9 @@ export function noteText(note: string | null, lang: Lang): string | null {
     [/^Приоритет повышен до «(.+?)»: (\d+)/, (m) => `Ustuvorlik «${m[1] === "срочно" ? "shoshilinch" : "yuqori"}» darajaga oshirildi: bitta muammo boʻyicha ${m[2]} ta murojaat`],
     [/^Новое обращение объединено с этой проблемой \(всего (\d+)\)/, (m) => `Yangi murojaat shu muammoga qoʻshildi (jami ${m[1]})`],
     [/^Заявитель оценил решение: (\d)\/5(?: — «(.*)»)?/, (m) => `Arizachi baho berdi: ${m[1]}/5${m[2] ? ` — «${m[2]}»` : ""}`],
+    [/^Срок сорван — проблема автоматически передана в хокимият/, () => "Muddat oʻtdi — muammo avtomatik ravishda viloyat hokimligiga yuborildi"],
+    [/^Ещё один житель подтвердил проблему \(всего (\d+)\)/, (m) => `Yana bir fuqaro muammoni tasdiqladi (jami ${m[1]})`],
+    [/^Приоритет повышен до «высокий»: проблему подтвердили (\d+)/, (m) => `Ustuvorlik «yuqori» darajaga oshirildi: muammoni ${m[1]} nafar fuqaro tasdiqladi`],
     [/^Заявитель не подтвердил решение/, () => "Arizachi natijani tasdiqlamadi — muammo qayta ochildi"],
   ];
   for (const [re, f] of rules) {

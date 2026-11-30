@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { Camera, LocateFixed, X, Loader2 } from "lucide-react";
 import { CityMap } from "@/components/map";
 import { submitReport } from "@/app/actions";
+import { compressImage as compress } from "@/lib/compress";
 
 type Labels = Record<
   | "f_text" | "f_text_ph" | "f_text_hint" | "f_place" | "f_place_hint" | "f_locate" | "f_address" | "f_address_ph"
@@ -12,17 +13,6 @@ type Labels = Record<
   | "f_sending" | "f_err_text" | "f_err_place" | "f_err_server" | "f_err_geo",
   string
 >;
-
-// Shrinks a photo in the browser so uploads stay small on mobile data.
-async function compress(file: File, max = 1280): Promise<string> {
-  const bmp = await createImageBitmap(file);
-  const k = Math.min(1, max / Math.max(bmp.width, bmp.height));
-  const c = document.createElement("canvas");
-  c.width = Math.round(bmp.width * k);
-  c.height = Math.round(bmp.height * k);
-  c.getContext("2d")!.drawImage(bmp, 0, 0, c.width, c.height);
-  return c.toDataURL("image/jpeg", 0.82);
-}
 
 export function ReportForm({ lang, L }: { lang: "uz" | "ru"; L: Labels }) {
   const router = useRouter();

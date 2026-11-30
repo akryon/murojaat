@@ -3,6 +3,8 @@ import { CityMap } from "@/components/map";
 import { getLang } from "@/lib/lang";
 import { t, fmtDuration } from "@/lib/i18n";
 import { mapIssues, totals, districtStats, getIssue, sql_topIssue } from "@/lib/queries-public";
+import { liveFeed } from "@/lib/queries";
+import { LiveFeed } from "@/components/LiveFeed";
 import { mapLabels } from "@/lib/labels";
 import { CATEGORIES, districtName, type Category } from "@/lib/domain";
 import { DistrictTable } from "@/components/DistrictTable";
@@ -12,7 +14,7 @@ export const dynamic = "force-dynamic";
 export default async function Home() {
   const lang = await getLang();
   const tt = t(lang);
-  const [issues, tot, districts, topId] = await Promise.all([mapIssues(), totals(), districtStats(), sql_topIssue()]);
+  const [issues, tot, districts, topId, feed] = await Promise.all([mapIssues(), totals(), districtStats(), sql_topIssue(), liveFeed(8)]);
   const top = topId ? await getIssue(topId) : null;
   const labels = mapLabels(lang);
   const mapData = issues.map((i) => ({
@@ -73,6 +75,18 @@ export default async function Home() {
             </span>
           </figcaption>
         </figure>
+      </section>
+
+      <section className="mx-auto max-w-6xl px-5 pb-14">
+        <h2 className="flex items-center gap-2.5 font-display text-[22px] font-semibold tracking-[-0.02em]">
+          <span className="relative flex h-2.5 w-2.5">
+            <span className="pin-pulse relative h-2.5 w-2.5 rounded-full bg-tile text-tile" />
+          </span>
+          {tt("feed_title")}
+        </h2>
+        <div className="mt-3">
+          <LiveFeed items={feed} lang={lang} />
+        </div>
       </section>
 
       {/* The journey of one report: a genuine sequence, so numbered */}
@@ -136,7 +150,7 @@ export default async function Home() {
                   <div className="mt-1 text-[13px] text-white/60">{districtName(top.issue.district, lang)}</div>
                 </div>
                 <div className="text-right">
-                  <div className="font-display text-[30px] font-semibold leading-none tnum">{top.issue.report_count}</div>
+                  <div className="font-display text-[30px] font-semibold leading-none tnum">{top.issue.report_count + top.issue.supporters}</div>
                   <div className="mt-1 text-[12px] text-white/60">{tt("people_confirm")}</div>
                 </div>
               </div>

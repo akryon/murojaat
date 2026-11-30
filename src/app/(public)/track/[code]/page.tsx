@@ -10,6 +10,9 @@ import { Timeline } from "@/components/Timeline";
 import { CityMap } from "@/components/map";
 import { submitRating } from "@/app/actions";
 import { tone } from "@/lib/status";
+import { CopyButtons } from "@/components/CopyButtons";
+import { BeforeAfter } from "@/components/BeforeAfter";
+import { Landmark } from "lucide-react";
 
 export const dynamic = "force-dynamic";
 
@@ -33,7 +36,8 @@ export default async function TrackPage({
   const overdue = tn === "overdue";
   const hoursLeft = (issue.due_at.getTime() - Date.now()) / 3600_000;
   const isOpen = ["new", "assigned", "in_progress"].includes(issue.status);
-  const merged = issue.report_count > 1;
+  const people = issue.report_count + issue.supporters;
+  const merged = people > 1;
   const aiSource = report.ai_source === "claude" ? tt("ai_claude") : report.ai_source === "rules" ? tt("ai_rules") : null;
 
   return (
@@ -45,8 +49,10 @@ export default async function TrackPage({
           </div>
           <div className="mt-3 font-display text-[34px] font-semibold tracking-[0.04em] sm:text-[44px]">{report.code}</div>
           <p className="mt-1 text-[14px] text-white/70">{tt("sent_code")}</p>
+          <CopyButtons code={report.code} labels={{ code: tt("copy_code"), link: tt("copy_link"), copied: tt("copied") }} />
+          <p className="mt-4 max-w-[62ch] text-[13.5px] leading-relaxed text-white/70">{tt("sent_where")}</p>
           <p className="mt-5 max-w-[62ch] text-[15px] leading-relaxed text-white/90">
-            {merged ? tt("sent_merged", { n: issue.report_count }) : tt("sent_new")}
+            {merged ? tt("sent_merged", { n: people }) : tt("sent_new")}
           </p>
         </div>
       )}
@@ -66,7 +72,7 @@ export default async function TrackPage({
               </div>
               {merged && (
                 <div className="rounded-xl bg-cobalt-soft px-3 py-2 text-right">
-                  <div className="font-display text-[20px] font-semibold leading-none text-cobalt-deep tnum">{issue.report_count}</div>
+                  <div className="font-display text-[20px] font-semibold leading-none text-cobalt-deep tnum">{people}</div>
                   <div className="mt-1 text-[12px] text-cobalt-deep/80">{tt("people_confirm")}</div>
                 </div>
               )}
@@ -74,13 +80,25 @@ export default async function TrackPage({
             <div className="mt-7">
               <StatusTrack status={issue.status} events={events} lang={lang} overdue={overdue} />
             </div>
+            {isOpen && issue.escalated_at && (
+              <p className="mt-6 flex items-start gap-2.5 rounded-xl bg-pom px-4 py-3 text-[14px] leading-snug text-white">
+                <Landmark className="mt-0.5 h-4 w-4 shrink-0" /> {tt("escalated_note")}
+              </p>
+            )}
             {isOpen && (
-              <p className={`mt-6 rounded-xl px-4 py-3 text-[14px] ${overdue ? "bg-pom-soft text-pom" : "bg-paper text-ink-2"}`}>
+              <p className={`mt-3 rounded-xl px-4 py-3 text-[14px] ${overdue ? "bg-pom-soft text-pom" : "bg-paper text-ink-2"}`}>
                 {overdue ? tt("overdue_by") : tt("due_in")}: <span className="font-semibold tnum">{fmtDuration(hoursLeft, lang)}</span>
                 <span className="text-muted"> · {fmtDate(issue.due_at, lang)}</span>
               </p>
             )}
           </section>
+
+          {issue.after_photo && (
+            <section className="rounded-[22px] border border-line bg-card p-6 sm:p-7">
+              <h2 className="mb-4 text-[17px] font-semibold">{tt("result_title")}</h2>
+              <BeforeAfter before={report.photo} after={issue.after_photo} labels={{ before: tt("before"), after: tt("after") }} />
+            </section>
+          )}
 
           {issue.status === "resolved" && (
             <section className="rounded-[22px] border border-tile/30 bg-tile-soft/60 p-6 sm:p-7">

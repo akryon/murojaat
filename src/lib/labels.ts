@@ -5,6 +5,8 @@ import { t } from "./i18n";
 export function mapLabels(lang: Lang) {
   return {
     reports: t(lang)("reports_n"),
+    me_too: t(lang)("me_too"),
+    me_too_done: t(lang)("me_too_done"),
     status: Object.fromEntries(Object.entries(STATUSES).map(([k, v]) => [k, v[lang]])),
     district: Object.fromEntries(DISTRICTS.map((d) => [d.id, d.name[lang]])),
     category: Object.fromEntries(Object.entries(CATEGORIES).map(([k, v]) => [k, v.name[lang]])),

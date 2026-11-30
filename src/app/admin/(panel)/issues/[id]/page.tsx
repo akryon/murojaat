@@ -10,7 +10,8 @@ import { tone, TONE_CLASS } from "@/lib/status";
 import { StatusTrack } from "@/components/StatusTrack";
 import { Timeline } from "@/components/Timeline";
 import { CityMap } from "@/components/map";
-import { changeStatus } from "../../../actions";
+import { ActionForm } from "@/components/admin/ActionForm";
+import { BeforeAfter } from "@/components/BeforeAfter";
 
 export const dynamic = "force-dynamic";
 
@@ -59,6 +60,9 @@ export default async function IssuePage({ params }: { params: Promise<{ id: stri
               >
                 {PRIORITIES[issue.priority][lang]}
               </span>
+              {issue.escalated_at && open && (
+                <span className="rounded-full bg-pom px-2.5 py-0.5 font-medium text-white" title={t("escalated_long")}>{t("escalated")}</span>
+              )}
               {issue.is_demo && <span className="rounded-full bg-paper px-2.5 py-0.5 text-muted">demo</span>}
             </div>
             <h1 className="mt-3 text-[24px] font-semibold leading-snug">{lang === "uz" ? issue.title_uz : issue.title_ru}</h1>
@@ -85,10 +89,19 @@ export default async function IssuePage({ params }: { params: Promise<{ id: stri
               </div>
               <div>
                 <dt className="text-muted">{t("c_reports")}</dt>
-                <dd className="mt-0.5 font-display text-[18px] font-semibold text-cobalt tnum">{issue.report_count}</dd>
+                <dd className="mt-0.5 font-display text-[18px] font-semibold text-cobalt tnum">
+                  {issue.report_count}
+                  {issue.supporters > 0 && <span className="ml-1.5 font-sans text-[13px] font-normal text-ink-2">+{issue.supporters} {t("supporters")}</span>}
+                </dd>
               </div>
             </dl>
           </section>
+
+          {issue.after_photo && (
+            <section className="rounded-[20px] border border-line bg-card p-6">
+              <BeforeAfter before={reports.find((r) => r.photo)?.photo ?? null} after={issue.after_photo} labels={{ before: t("before"), after: t("after") }} />
+            </section>
+          )}
 
           <section className="rounded-[20px] border border-line bg-card p-6">
             <h2 className="text-[16px] font-semibold">
@@ -121,32 +134,19 @@ export default async function IssuePage({ params }: { params: Promise<{ id: stri
         <aside className="space-y-6">
           <section className="rounded-[20px] border border-line bg-card p-6">
             <h2 className="text-[16px] font-semibold">{t("action_title")}</h2>
-            <form className="mt-4">
-              <input type="hidden" name="id" value={issue.id} />
-              <label htmlFor="note" className="text-[13px] text-muted">{t("action_note")}</label>
-              <textarea
-                id="note"
-                name="note"
-                rows={3}
-                placeholder={t("action_note_ph")}
-                className="mt-1.5 w-full rounded-xl border border-line px-3.5 py-2.5 text-[14px] focus:border-cobalt focus:outline-none focus:ring-4 focus:ring-cobalt/10"
-              />
-              <div className="mt-3 flex flex-wrap gap-2">
-                {NEXT[issue.status].map((s) => (
-                  <button
-                    key={s}
-                    formAction={changeStatus.bind(null, s)}
-                    className={`rounded-xl px-4 py-2.5 text-[14px] font-semibold ${
-                      s === "resolved" ? "bg-tile text-white hover:brightness-95" :
-                      s === "rejected" ? "border border-line text-ink-2 hover:border-pom hover:text-pom" :
-                      "bg-cobalt text-white hover:bg-cobalt-deep"
-                    }`}
-                  >
-                    {label(s)}
-                  </button>
-                ))}
-              </div>
-            </form>
+            <ActionForm
+              id={issue.id}
+              buttons={NEXT[issue.status].map((st) => ({ status: st, label: label(st) }))}
+              L={{
+                note: t("action_note"),
+                note_ph: t("action_note_ph"),
+                photo: t("proof"),
+                photo_hint: t("proof_hint"),
+                photo_add: t("proof_add"),
+                need_photo: t("need_photo"),
+                remove: t("remove"),
+              }}
+            />
           </section>
 
           <section className="rounded-[20px] border border-cobalt/20 bg-cobalt-soft/60 p-6">

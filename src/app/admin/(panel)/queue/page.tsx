@@ -134,13 +134,18 @@ export default async function Queue({ searchParams }: { searchParams: Promise<SP
                       <td className="py-2.5 text-ink-2">{districtName(i.district, lang)}</td>
                       <td className="py-2.5 text-right">
                         <span className={`inline-flex items-center gap-1 tnum ${i.report_count >= 5 ? "font-semibold text-cobalt-deep" : "text-ink-2"}`}>
-                          <Users className="h-3.5 w-3.5 opacity-60" /> {i.report_count}
+                          <Users className="h-3.5 w-3.5 opacity-60" /> {i.report_count + i.supporters}
                         </span>
                       </td>
                       <td className="py-2.5 pl-6">
                         <span className={`rounded-full px-2.5 py-1 text-[12.5px] font-medium ${TONE_CLASS[tn]}`}>
                           {STATUSES[i.status][lang]}
                         </span>
+                        {i.escalated_at && !closed && (
+                          <span className="ml-1.5 rounded-full bg-pom px-2 py-1 text-[11.5px] font-medium text-white" title={t("escalated_long")}>
+                            {t("escalated")}
+                          </span>
+                        )}
                       </td>
                       <td className={`py-2.5 pr-5 text-right tnum ${tn === "overdue" ? "font-medium text-pom" : "text-ink-2"}`}>
                         {closed ? (

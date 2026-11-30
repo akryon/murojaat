@@ -108,6 +108,13 @@ const dict = {
   track_try: { uz: "Demo uchun sinab koʻring:", ru: "Для демо попробуйте:" },
   sent_title: { uz: "Murojaat qabul qilindi", ru: "Обращение принято" },
   sent_code: { uz: "Kodni saqlab qoʻying, u orqali holatni kuzatasiz", ru: "Сохраните код, по нему вы будете следить за статусом" },
+  copy_code: { uz: "Kodni nusxalash", ru: "Скопировать код" },
+  copy_link: { uz: "Havolani nusxalash", ru: "Скопировать ссылку" },
+  copied: { uz: "Nusxalandi", ru: "Скопировано" },
+  sent_where: {
+    uz: "Holatni bilish uchun saytning «Holatini bilish» boʻlimiga shu kodni kiriting. Yoki havolani saqlab qoʻying — u holat sahifasini darhol ochadi.",
+    ru: "Чтобы узнать статус, введите этот код в разделе «Узнать статус» на сайте. Или сохраните ссылку — она сразу открывает страницу статуса.",
+  },
   sent_merged: {
     uz: "Bu joyda xuddi shu muammo haqida avval ham yozishgan. Murojaatingiz unga qoʻshildi — endi uni {n} kishi tasdiqlaydi.",
     ru: "Об этой же проблеме здесь уже писали. Ваше обращение присоединено к ней — теперь её подтверждают {n} человек.",
@@ -125,6 +132,24 @@ const dict = {
   your_report: { uz: "Sizning murojaatingiz", ru: "Ваше обращение" },
   overdue_by: { uz: "Muddat oʻtib ketdi", ru: "Срок сорван" },
   due_in: { uz: "Muddatgacha", ru: "До срока" },
+  escalated_note: {
+    uz: "Idora muddatni buzdi, shuning uchun muammo avtomatik ravishda viloyat hokimligi nazoratiga oʻtkazildi.",
+    ru: "Служба сорвала срок, поэтому проблема автоматически передана на контроль хокимията области.",
+  },
+  result_title: { uz: "Natija: oldin va keyin", ru: "Результат: до и после" },
+  before: { uz: "Oldin", ru: "До" },
+  after: { uz: "Keyin", ru: "После" },
+  me_too: { uz: "Menda ham shu muammo", ru: "У меня тоже" },
+  me_too_done: { uz: "Qoʻllab-quvvatladingiz", ru: "Вы поддержали" },
+  feed_title: { uz: "Hozir viloyatda", ru: "Сейчас в области" },
+  feed_new: { uz: "Yangi murojaat", ru: "Новое обращение" },
+  feed_resolved: { uz: "Hal qilindi", ru: "Решено" },
+  feed_escalated: { uz: "Hokimlikka yuborildi", ru: "Передано в хокимият" },
+  feed_support: { uz: "Fuqaro qoʻllab-quvvatladi", ru: "Житель поддержал" },
+  ago_min: { uz: "daqiqa oldin", ru: "мин назад" },
+  ago_h: { uz: "soat oldin", ru: "ч назад" },
+  ago_d: { uz: "kun oldin", ru: "дн назад" },
+  just_now: { uz: "hozirgina", ru: "только что" },
   rate_title: { uz: "Muammo haqiqatan hal qilindimi?", ru: "Проблема действительно решена?" },
   rate_lead: { uz: "Bahoingiz idora reytingiga taʼsir qiladi. 1–2 baho muammoni qayta ochadi.", ru: "Ваша оценка влияет на рейтинг службы. Оценка 1–2 откроет проблему заново." },
   rate_comment: { uz: "Izoh", ru: "Комментарий" },
@@ -151,7 +176,7 @@ const dict = {
   col_rating: { uz: "Aholi bahosi", ru: "Оценка жителей" },
   hours: { uz: "soat", ru: "ч" },
   days: { uz: "kun", ru: "дн" },
-  reports_n: { uz: "murojaat", ru: "обращ." },
+  reports_n: { uz: "kishi", ru: "чел." },
 } as const;
 
 export type Key = keyof typeof dict;
@@ -172,6 +197,15 @@ export function fmtDate(d: Date | string, lang: Lang, withTime = true) {
     ...(withTime ? { hour: "2-digit", minute: "2-digit" } : {}),
     timeZone: "Asia/Tashkent",
   }).format(date);
+}
+
+export function fmtAgo(d: Date, lang: Lang) {
+  const tt = t(lang);
+  const m = Math.max(0, (Date.now() - new Date(d).getTime()) / 60_000);
+  if (m < 1) return tt("just_now");
+  if (m < 60) return `${Math.round(m)} ${tt("ago_min")}`;
+  if (m < 48 * 60) return `${Math.round(m / 60)} ${tt("ago_h")}`;
+  return `${Math.round(m / 1440)} ${tt("ago_d")}`;
 }
 
 export function fmtDuration(hours: number, lang: Lang) {

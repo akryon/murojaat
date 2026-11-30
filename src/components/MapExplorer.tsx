@@ -13,9 +13,10 @@ type Labels = {
   open: string;
   overdue: string;
   resolved: string;
+  open_issue?: string;
 };
 
-export function MapExplorer({ issues, L }: { issues: MapIssue[]; L: Labels }) {
+export function MapExplorer({ issues, L, linkPrefix, tall }: { issues: MapIssue[]; L: Labels; linkPrefix?: string; tall?: boolean }) {
   const [cat, setCat] = useState<string>("");
   const [tn, setTn] = useState<Tone | "">("");
   const shown = useMemo(
@@ -58,8 +59,8 @@ export function MapExplorer({ issues, L }: { issues: MapIssue[]; L: Labels }) {
             </button>
           ))}
       </div>
-      <div className="mt-4 h-[62vh] min-h-[420px] overflow-hidden rounded-[22px] border border-line bg-card">
-        <CityMap issues={shown} zoom={9} popupLabels={L} />
+      <div className={`mt-4 ${tall ? "h-[72vh]" : "h-[62vh]"} min-h-[420px] overflow-hidden rounded-[22px] border border-line bg-card`}>
+        <CityMap issues={shown} zoom={9} popupLabels={{ ...L, open: L.open_issue }} linkPrefix={linkPrefix} />
       </div>
     </div>
   );

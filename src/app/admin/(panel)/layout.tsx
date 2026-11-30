@@ -21,7 +21,7 @@ export default async function PanelLayout({ children }: { children: React.ReactN
             <Logo />
             <span className="hidden rounded-md bg-ink px-2 py-0.5 text-[12px] font-medium text-white sm:block">{t("panel")}</span>
           </Link>
-          <NavLinks links={[{ href: "/admin/queue", label: t("queue") }, { href: "/admin/analytics", label: t("analytics") }]} />
+          <NavLinks links={[{ href: "/admin/queue", label: t("queue") }, { href: "/admin/map", label: t("map") }, { href: "/admin/analytics", label: t("analytics") }]} />
           <div className="ml-auto flex items-center gap-4">
             <span className="hidden text-[13px] text-muted lg:block">{t("demo_account")}</span>
             <Link href="/" className="hidden text-[14px] text-ink-2 hover:text-ink sm:block">{t("to_site")}</Link>
@@ -33,7 +33,7 @@ export default async function PanelLayout({ children }: { children: React.ReactN
             </form>
           </div>
         </div>
-        <NavLinks mobile links={[{ href: "/admin/queue", label: t("queue") }, { href: "/admin/analytics", label: t("analytics") }]} />
+        <NavLinks mobile links={[{ href: "/admin/queue", label: t("queue") }, { href: "/admin/map", label: t("map") }, { href: "/admin/analytics", label: t("analytics") }]} />
       </header>
       <main className="mx-auto max-w-[1320px] px-5 py-8">{children}</main>
     </div>

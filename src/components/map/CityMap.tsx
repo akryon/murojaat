@@ -4,6 +4,7 @@ import { MapContainer, TileLayer, CircleMarker, Marker, Popup, useMapEvents, use
 import L from "leaflet";
 import { useEffect, useMemo } from "react";
 import { TONE_HEX, tone } from "@/lib/status";
+import { SupportButton } from "@/components/SupportButton";
 
 export type MapIssue = {
   id: number;
@@ -15,6 +16,7 @@ export type MapIssue = {
   category: string;
   district: string;
   report_count: number;
+  supporters?: number;
   due_at: string;
 };
 
@@ -66,6 +68,7 @@ export default function CityMap({
   popupLabels,
   className = "h-full w-full",
   center = REGION,
+  linkPrefix,
 }: {
   issues?: MapIssue[];
   interactive?: boolean;
@@ -73,7 +76,8 @@ export default function CityMap({
   pick?: [number, number] | null;
   onPick?: (lat: number, lng: number) => void;
   flyTo?: [number, number] | null;
-  popupLabels?: { reports: string; status: Record<string, string>; district: Record<string, string> };
+  popupLabels?: { reports: string; status: Record<string, string>; district: Record<string, string>; open?: string; me_too?: string; me_too_done?: string };
+  linkPrefix?: string;
   className?: string;
   center?: [number, number];
 }) {
@@ -91,9 +95,8 @@ export default function CityMap({
       attributionControl
     >
       <TileLayer
-       url="https://tile.openstreetmap.org/{z}/{x}/{y}.png"
-        attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> &copy; <a href="https://carto.com/attributions">CARTO</a>'
-        subdomains="abcd"
+        url="https://tile.openstreetmap.org/{z}/{x}/{y}.png"
+        attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
         maxZoom={19}
       />
       {onPick && <ClickToPick onPick={onPick} />}
@@ -104,11 +107,19 @@ export default function CityMap({
           <Popup>
             <div className="font-medium text-ink">{i.title}</div>
             <div className="mt-1 text-muted">
-              {popupLabels.district[i.district]} · {i.report_count} {popupLabels.reports}
+              {popupLabels.district[i.district]} · {i.report_count + (i.supporters ?? 0)} {popupLabels.reports}
             </div>
             <div className="mt-1" style={{ color: TONE_HEX[tn] }}>
               {popupLabels.status[i.status]}
             </div>
+            {!linkPrefix && popupLabels.me_too && ["new", "assigned", "in_progress"].includes(i.status) && (
+              <SupportButton id={i.id} count={i.report_count + (i.supporters ?? 0)} labels={{ cta: popupLabels.me_too, done: popupLabels.me_too_done ?? "✓" }} />
+            )}
+            {linkPrefix && (
+              <a href={`${linkPrefix}${i.id}`} className="mt-2 inline-block font-medium" style={{ color: "#1e4fd8" }}>
+                {popupLabels.open ?? "→"}
+              </a>
+            )}
           </Popup>
         );
         if (tn === "overdue" && !onPick)
@@ -121,7 +132,7 @@ export default function CityMap({
           <CircleMarker
             key={i.id}
             center={[i.lat, i.lng]}
-            radius={radius(i.report_count)}
+            radius={radius(i.report_count + (i.supporters ?? 0))}
             pathOptions={{
               color: "#fff",
               weight: 1.5,

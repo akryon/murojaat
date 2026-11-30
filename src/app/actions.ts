@@ -3,7 +3,7 @@
 import { cookies } from "next/headers";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { createReport, rateReport } from "@/lib/queries";
+import { createReport, rateReport, supportIssue } from "@/lib/queries";
 
 export async function setLang(lang: "uz" | "ru") {
   (await cookies()).set("lang", lang, { path: "/", maxAge: 60 * 60 * 24 * 365, sameSite: "lax" });
@@ -56,4 +56,18 @@ export async function submitRating(formData: FormData) {
 export async function findByCode(formData: FormData) {
   const code = String(formData.get("code") ?? "").trim().toUpperCase();
   redirect(code ? `/track/${encodeURIComponent(code)}` : "/track");
+}
+
+// "Menda ham shu muammo": one tap per browser per issue.
+export async function supportAction(id: number): Promise<{ ok: boolean; weight?: number }> {
+  if (!Number.isInteger(id) || id <= 0) return { ok: false };
+  const jar = await cookies();
+  const seen = (jar.get("sup")?.value ?? "").split(".").filter(Boolean);
+  if (seen.includes(String(id))) return { ok: false };
+  const weight = await supportIssue(id);
+  if (weight == null) return { ok: false };
+  jar.set("sup", [...seen, String(id)].slice(-200).join("."), { path: "/", maxAge: 60 * 60 * 24 * 365, sameSite: "lax" });
+  revalidatePath("/map");
+  revalidatePath("/");
+  return { ok: true, weight };
 }

@@ -19,6 +19,9 @@ export type Issue = {
   due_at: Date;
   resolved_at: Date | null;
   is_demo: boolean;
+  supporters: number;
+  after_photo: string | null;
+  escalated_at: Date | null;
 };
 
 export type Report = {
@@ -47,6 +50,41 @@ const DIST = (lat: number, lng: number) => sql`
     power(sin(radians(lat - ${lat}) / 2), 2) +
     cos(radians(${lat})) * cos(radians(lat)) * power(sin(radians(lng - ${lng}) / 2), 2)
   ))`;
+
+// Overdue issues are escalated to the regional hokimiyat automatically, once.
+// Runs at most once a minute per server instance, piggybacking on reads.
+let lastEscalation = 0;
+export async function escalateOverdue() {
+  if (Date.now() - lastEscalation < 60_000) return;
+  lastEscalation = Date.now();
+  await sql`
+    with e as (
+      update issues set escalated_at = due_at
+      where status in ${sql(OPEN_STATUSES)} and due_at < now() and escalated_at is null
+      returning id, due_at
+    )
+    insert into events (issue_id, note, actor, created_at)
+    select id, 'Срок сорван — проблема автоматически передана в хокимият области', 'system', due_at from e`;
+}
+
+export async function supportIssue(id: number) {
+  await ready();
+  const [row] = await sql<{ report_count: number; supporters: number; priority: Priority; category: string; created_at: Date; status: string }[]>`
+    update issues set supporters = supporters + 1, updated_at = now()
+    where id = ${id} and status in ${sql(OPEN_STATUSES)}
+    returning report_count, supporters, priority, category, created_at, status`;
+  if (!row) return null;
+  const weight = row.report_count + row.supporters;
+  await sql`insert into events (issue_id, note, actor) values (${id},
+    ${`Ещё один житель подтвердил проблему (всего ${weight})`}, 'citizen')`;
+  if (row.priority === "normal" && weight >= 5) {
+    const due = new Date(row.created_at.getTime() + slaHours(row.category as never, "high") * 3600_000);
+    await sql`update issues set priority = 'high', due_at = least(due_at, ${due}) where id = ${id}`;
+    await sql`insert into events (issue_id, note, actor) values (${id},
+      ${`Приоритет повышен до «высокий»: проблему подтвердили ${weight} жителей`}, 'ai')`;
+  }
+  return weight;
+}
 
 export async function createReport(input: {
   text: string;
@@ -115,6 +153,7 @@ export async function createReport(input: {
 
 export async function getByCode(code: string) {
   await ready();
+  await escalateOverdue();
   const [report] = await sql<Report[]>`select * from reports where code = ${code.trim().toUpperCase()}`;
   if (!report) return null;
   const [issue] = await sql<Issue[]>`select * from issues where id = ${report.issue_id}`;
@@ -143,8 +182,8 @@ export async function rateReport(code: string, rating: number, comment: string |
 
 export async function mapIssues() {
   await ready();
-  return sql<Pick<Issue, "id" | "category" | "district" | "lat" | "lng" | "title_uz" | "title_ru" | "status" | "priority" | "report_count" | "created_at" | "due_at">[]>`
-    select id, category, district, lat, lng, title_uz, title_ru, status, priority, report_count, created_at, due_at
+  return sql<Pick<Issue, "id" | "category" | "district" | "lat" | "lng" | "title_uz" | "title_ru" | "status" | "priority" | "report_count" | "created_at" | "due_at" | "supporters">[]>`
+    select id, category, district, lat, lng, title_uz, title_ru, status, priority, report_count, created_at, due_at, supporters
     from issues order by created_at desc`;
 }
 
@@ -193,6 +232,7 @@ export async function totals() {
 
 export async function listIssues(f: { status?: string; category?: string; district?: string; sort?: string }) {
   await ready();
+  await escalateOverdue();
   const conds = [sql`true`];
   if (f.status === "open") conds.push(sql`status in ${sql(OPEN_STATUSES)}`);
   else if (f.status === "overdue") conds.push(sql`status in ${sql(OPEN_STATUSES)} and due_at < now()`);
@@ -211,6 +251,7 @@ export async function listIssues(f: { status?: string; category?: string; distri
 
 export async function getIssue(id: number) {
   await ready();
+  await escalateOverdue();
   const [issue] = await sql<Issue[]>`select * from issues where id = ${id}`;
   if (!issue) return null;
   const reports = await sql<Report[]>`select * from reports where issue_id = ${id} order by created_at asc`;
@@ -218,11 +259,12 @@ export async function getIssue(id: number) {
   return { issue, reports, events };
 }
 
-export async function setStatus(id: number, status: Status, note: string | null) {
+export async function setStatus(id: number, status: Status, note: string | null, afterPhoto: string | null = null) {
   await ready();
   const closing = status === "resolved" || status === "rejected";
   await sql`update issues set status = ${status}, updated_at = now(),
-    resolved_at = ${closing ? sql`now()` : null}
+    resolved_at = ${closing ? sql`now()` : null},
+    after_photo = ${status === "resolved" ? afterPhoto : sql`after_photo`}
     where id = ${id}`;
   await sql`insert into events (issue_id, status, note, actor) values (${id}, ${status}, ${note}, 'operator')`;
 }
@@ -266,4 +308,23 @@ export async function agencyDiscipline() {
       count(*) filter (where status in ${sql(OPEN_STATUSES)} and due_at < now())::int as open_late,
       avg(extract(epoch from (resolved_at - created_at)) / 3600) filter (where status = 'resolved')::float as avg_hours
     from issues group by category`;
+}
+
+export type FeedItem = { id: number; issue_id: number; kind: "new" | "resolved" | "escalated" | "support"; created_at: Date; title_uz: string; title_ru: string; district: string; category: string };
+
+export async function liveFeed(limit = 8) {
+  await ready();
+  await escalateOverdue();
+  return sql<FeedItem[]>`
+    select e.id, e.issue_id, e.created_at, i.title_uz, i.title_ru, i.district, i.category,
+      case
+        when e.status = 'resolved' then 'resolved'
+        when e.status = 'new' then 'new'
+        when e.note like 'Срок сорван%' then 'escalated'
+        else 'support'
+      end as kind
+    from events e join issues i on i.id = e.issue_id
+    where e.created_at <= now()
+      and (e.status in ('new', 'resolved') or e.note like 'Срок сорван%' or e.note like 'Ещё один житель%')
+    order by e.created_at desc limit ${limit}`;
 }

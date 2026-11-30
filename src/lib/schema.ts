@@ -46,6 +46,10 @@ create table if not exists events (
   created_at timestamptz not null default now()
 );
 
+alter table issues add column if not exists supporters int not null default 0;
+alter table issues add column if not exists after_photo text;
+alter table issues add column if not exists escalated_at timestamptz;
+
 create index if not exists issues_status_idx on issues(status);
 create index if not exists issues_category_idx on issues(category);
 create index if not exists reports_issue_idx on reports(issue_id);

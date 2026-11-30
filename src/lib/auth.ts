@@ -28,3 +28,15 @@ export async function login(password: string) {
 export async function logout() {
   (await cookies()).delete(COOKIE);
 }
+
+// Demo mode: the jury enters the agency panel in one click, no password.
+// A production deployment would use staff authentication (e.g. OneID) instead.
+export async function demoLogin() {
+  (await cookies()).set(COOKIE, token(), {
+    httpOnly: true,
+    sameSite: "lax",
+    secure: process.env.NODE_ENV === "production",
+    path: "/",
+    maxAge: 60 * 60 * 24 * 7,
+  });
+}
