@@ -1,11 +1,11 @@
 import { cookies } from "next/headers";
 import { createHash } from "node:crypto";
 
-const COOKIE = "ovoz_admin";
+const COOKIE = "murojaat_admin";
 
 function token() {
-  const pw = process.env.ADMIN_PASSWORD || "ovoz-demo-2026";
-  return createHash("sha256").update(`ovoz:${pw}`).digest("hex");
+  const pw = process.env.ADMIN_PASSWORD || "murojaat-2026";
+  return createHash("sha256").update(`murojaat:${pw}`).digest("hex");
 }
 
 export async function isAdmin() {
@@ -13,7 +13,7 @@ export async function isAdmin() {
 }
 
 export async function login(password: string) {
-  const pw = process.env.ADMIN_PASSWORD || "ovoz-demo-2026";
+  const pw = process.env.ADMIN_PASSWORD || "murojaat-2026";
   if (password !== pw) return false;
   (await cookies()).set(COOKIE, token(), {
     httpOnly: true,

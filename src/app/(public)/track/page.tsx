@@ -24,7 +24,7 @@ export default async function TrackLookup({ searchParams }: { searchParams: Prom
           id="code"
           name="code"
           required
-          placeholder="OV-XXXXXX"
+          placeholder="MJ-XXXXXX"
           autoCapitalize="characters"
           className="min-w-0 flex-1 rounded-xl border border-line bg-card px-4 py-3 font-display text-[16px] tracking-wider uppercase placeholder:text-[#9aa6b8] focus:border-cobalt focus:outline-none focus:ring-4 focus:ring-cobalt/10"
         />

@@ -3,7 +3,7 @@ import "./globals.css";
 import { getLang } from "@/lib/lang";
 
 export const metadata: Metadata = {
-  title: "Ovoz — murojaatlar ochiq va nazoratda",
+  title: "Murojaat — muammolar ochiq va nazoratda",
   description: "Fuqarolar murojaatlari uchun platforma: SI masʼul idorani aniqlaydi, bir xil shikoyatlarni birlashtiradi va muddatni nazorat qiladi.",
   icons: { icon: "/icon.svg" },
 };

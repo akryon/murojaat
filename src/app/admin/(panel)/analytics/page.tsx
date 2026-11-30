@@ -8,7 +8,7 @@ import { VolumeChart } from "@/components/VolumeChart";
 import { DistrictTable } from "@/components/DistrictTable";
 
 export const dynamic = "force-dynamic";
-export const metadata = { title: "Tahlil — Ovoz" };
+export const metadata = { title: "Tahlil — Murojaat" };
 
 export default async function Analytics() {
   const lang = await getLang();

@@ -6,7 +6,7 @@ import { MapExplorer } from "@/components/MapExplorer";
 import { DistrictTable } from "@/components/DistrictTable";
 
 export const dynamic = "force-dynamic";
-export const metadata = { title: "Shahar xaritasi — Ovoz" };
+export const metadata = { title: "Shahar xaritasi — Murojaat" };
 
 export default async function MapPage() {
   const lang = await getLang();

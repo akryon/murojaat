@@ -14,7 +14,7 @@ export function Logo() {
   return (
     <span className="flex items-center gap-2.5">
       <LogoMark />
-      <span className="font-display text-[22px] font-semibold tracking-[-0.02em] text-ink">ovoz</span>
+      <span className="font-display text-[22px] font-semibold tracking-[-0.02em] text-ink">murojaat</span>
     </span>
   );
 }

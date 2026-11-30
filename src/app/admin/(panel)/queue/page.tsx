@@ -10,7 +10,7 @@ import { tone, TONE_CLASS } from "@/lib/status";
 import { sql } from "@/lib/db";
 
 export const dynamic = "force-dynamic";
-export const metadata = { title: "Navbat — Ovoz" };
+export const metadata = { title: "Navbat — Murojaat" };
 
 type SP = { status?: string; category?: string; district?: string; sort?: string };
 

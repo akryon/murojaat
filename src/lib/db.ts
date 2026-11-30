@@ -4,9 +4,9 @@ import { seedDemo } from "./seed";
 
 declare global {
   // eslint-disable-next-line no-var
-  var __ovozSql: postgres.Sql | undefined;
+  var __mjSql: postgres.Sql | undefined;
   // eslint-disable-next-line no-var
-  var __ovozReady: Promise<void> | undefined;
+  var __mjReady: Promise<void> | undefined;
 }
 
 function makeClient() {
@@ -24,7 +24,7 @@ function makeClient() {
   });
 }
 
-export const sql: postgres.Sql = globalThis.__ovozSql ?? (globalThis.__ovozSql = makeClient());
+export const sql: postgres.Sql = globalThis.__mjSql ?? (globalThis.__mjSql = makeClient());
 
 // Creates tables and loads demo data on the first request, so a fresh
 // deployment needs no manual migration step.
@@ -38,18 +38,18 @@ async function init() {
 }
 
 export function ready() {
-  if (!globalThis.__ovozReady) {
-    globalThis.__ovozReady = init().catch((e) => {
-      globalThis.__ovozReady = undefined;
+  if (!globalThis.__mjReady) {
+    globalThis.__mjReady = init().catch((e) => {
+      globalThis.__mjReady = undefined;
       throw e;
     });
   }
-  return globalThis.__ovozReady;
+  return globalThis.__mjReady;
 }
 
 export function trackingCode() {
   const alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
   let s = "";
   for (let i = 0; i < 6; i++) s += alphabet[Math.floor(Math.random() * alphabet.length)];
-  return `OV-${s}`;
+  return `MJ-${s}`;
 }

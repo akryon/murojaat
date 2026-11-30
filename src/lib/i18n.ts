@@ -104,7 +104,7 @@ const dict = {
   track_lead: { uz: "Murojaat yuborilganda berilgan kodni kiriting.", ru: "Введите код, который вы получили при отправке." },
   track_code: { uz: "Murojaat kodi", ru: "Код обращения" },
   track_find: { uz: "Holatini koʻrish", ru: "Показать статус" },
-  track_notfound: { uz: "Bunday kod topilmadi. Kodni tekshiring: u OV- bilan boshlanadi.", ru: "Такой код не найден. Проверьте код: он начинается с OV-." },
+  track_notfound: { uz: "Bunday kod topilmadi. Kodni tekshiring: u MJ- bilan boshlanadi.", ru: "Такой код не найден. Проверьте код: он начинается с MJ-." },
   track_try: { uz: "Demo uchun sinab koʻring:", ru: "Для демо попробуйте:" },
   sent_title: { uz: "Murojaat qabul qilindi", ru: "Обращение принято" },
   sent_code: { uz: "Kodni saqlab qoʻying, u orqali holatni kuzatasiz", ru: "Сохраните код, по нему вы будете следить за статусом" },

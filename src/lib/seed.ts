@@ -250,7 +250,7 @@ export async function seedDemo(tx: postgres.TransactionSql) {
   const reportRows: Record<string, unknown>[] = [];
   const eventRows: Record<string, unknown>[] = [];
   let codeN = 0;
-  const code = () => `OV-D${String(++codeN).padStart(4, "0")}`;
+  const code = () => `MJ-D${String(++codeN).padStart(4, "0")}`;
 
   for (let i = 0; i < 80; i++) {
     const category = pick(weighted);

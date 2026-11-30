@@ -17,7 +17,7 @@ export default async function PublicLayout({ children }: { children: React.React
     <div className="flex min-h-dvh flex-col">
       <header className="sticky top-0 z-[1000] border-b border-line/80 bg-paper/90 backdrop-blur">
         <div className="mx-auto flex h-16 max-w-6xl items-center gap-6 px-5">
-          <Link href="/" aria-label="Ovoz">
+          <Link href="/" aria-label="Murojaat">
             <Logo />
           </Link>
           <NavLinks links={links} />
@@ -34,7 +34,7 @@ export default async function PublicLayout({ children }: { children: React.React
       <footer className="border-t border-line">
         <div className="mx-auto flex max-w-6xl flex-col gap-3 px-5 py-8 text-[13px] text-muted sm:flex-row sm:items-center sm:justify-between">
           <span className="flex items-center gap-2">
-            <span className="font-display font-semibold text-ink">ovoz</span> · Zakovat Hackaton 2026
+            <span className="font-display font-semibold text-ink">murojaat</span> · Zakovat Hackaton 2026
           </span>
           <span className="max-w-xl">{tt("demo_note")}</span>
         </div>

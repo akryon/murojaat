@@ -6,7 +6,7 @@ import { getLang } from "@/lib/lang";
 import { ta } from "@/lib/i18n-admin";
 import { LoginForm } from "./LoginForm";
 
-export const metadata = { title: "Kirish — Ovoz" };
+export const metadata = { title: "Kirish — Murojaat" };
 
 export default async function LoginPage() {
   if (await isAdmin()) redirect("/admin");

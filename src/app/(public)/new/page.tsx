@@ -2,7 +2,7 @@ import { getLang } from "@/lib/lang";
 import { t } from "@/lib/i18n";
 import { ReportForm } from "@/components/ReportForm";
 
-export const metadata = { title: "Murojaat yuborish — Ovoz" };
+export const metadata = { title: "Yangi murojaat — Murojaat" };
 
 export default async function NewReport() {
   const lang = await getLang();
