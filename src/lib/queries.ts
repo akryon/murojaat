@@ -1,6 +1,6 @@
 import { sql, ready, trackingCode } from "./db";
 import { analyzeReport, findDuplicate, type Analysis, type Candidate } from "./ai";
-import { nearestDistrict, slaHours, type Priority, type Status, OPEN_STATUSES } from "./domain";
+import { districtName, nearestDistrict, slaHours, type Priority, type Status, OPEN_STATUSES } from "./domain";
 
 export type Issue = {
   id: number;
@@ -96,7 +96,8 @@ export async function createReport(input: {
   contact?: string | null;
 }): Promise<{ code: string; issueId: number; analysis: Analysis; merged: boolean; reportCount: number }> {
   await ready();
-  const analysis = await analyzeReport({ text: input.text, photo: input.photo, address: input.address });
+  const place = districtName(nearestDistrict(input.lat, input.lng), "ru");
+  const analysis = await analyzeReport({ text: input.text, photo: input.photo, address: input.address, place });
 
   const candidates = (await sql<Candidate[]>`
     select id, category, title_ru, summary, ${DIST(input.lat, input.lng)} as distance_m

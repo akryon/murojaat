@@ -1,5 +1,5 @@
 import Anthropic from "@anthropic-ai/sdk";
-import { CATEGORIES, CATEGORY_IDS, type Category, type Priority } from "./domain";
+import { CATEGORIES, CATEGORY_IDS, DISTRICTS, type Category, type Priority } from "./domain";
 
 export type Analysis = {
   category: Category;
@@ -27,7 +27,12 @@ const CATEGORY_GUIDE = CATEGORY_IDS.map(
   (c) => `- ${c}: ${CATEGORIES[c].name.ru} / ${CATEGORIES[c].name.uz} → ${CATEGORIES[c].agency.ru}`,
 ).join("\n");
 
-const SYSTEM = `Ты — диспетчер службы обращений граждан Ферганской области (города Фергана, Маргилан, Коканд, Кувасай и районы).
+const PLACES = DISTRICTS.map((d) => `${d.name.ru} (${d.name.uz})`).join("; ");
+
+const SYSTEM = `Ты — диспетчер службы обращений граждан Ферганской области.
+Города и районы области: ${PLACES}.
+Внимание: Кува (Кувинский район, Quva) и Кувасай (город Кувасай, Quvasoy) — разные места примерно в 40 км друг от друга; Фергана (город) и Ферганский район тоже разные.
+Место обращения определено по точке на карте и передаётся тебе отдельно — считай его верным. Не исправляй и не «уточняй» названия мест из текста, не подменяй одно место другим и не пиши, что адрес указан неполно, если район известен по карте.
 Граждане пишут на узбекском (латиница или кириллица), русском или смешанно, часто с ошибками.
 Твоя задача — разобрать обращение для очереди исполнителя.
 
@@ -50,7 +55,7 @@ const ANALYZE_TOOL: Anthropic.Tool = {
       priority: { type: "string", enum: ["urgent", "high", "normal"] },
       title_uz: { type: "string", description: "Короткий заголовок проблемы на узбекском (латиница), до 60 символов" },
       title_ru: { type: "string", description: "Короткий заголовок проблемы на русском, до 60 символов" },
-      summary: { type: "string", description: "1–2 предложения для исполнителя на русском: что, где, кого затрагивает" },
+      summary: { type: "string", description: "1–2 предложения для исполнителя на русском: что, где (используй место по карте), кого затрагивает" },
       confidence: { type: "number", description: "Уверенность в категории от 0 до 1" },
       reason: { type: "string", description: "Почему такая категория и приоритет, одно предложение на русском" },
     },
@@ -58,7 +63,7 @@ const ANALYZE_TOOL: Anthropic.Tool = {
   },
 };
 
-export async function analyzeReport(input: { text: string; photo?: string | null; address?: string | null }): Promise<Analysis> {
+export async function analyzeReport(input: { text: string; photo?: string | null; address?: string | null; place?: string | null }): Promise<Analysis> {
   const c = client();
   if (c) {
     try {
@@ -72,7 +77,7 @@ export async function analyzeReport(input: { text: string; photo?: string | null
       }
       content.push({
         type: "text",
-        text: `Обращение гражданина:\n"""${input.text}"""\n${input.address ? `Адрес: ${input.address}` : ""}${img ? "\nК обращению приложено фото." : ""}`,
+        text: `Обращение гражданина:\n"""${input.text}"""\n${input.place ? `Место по точке на карте: ${input.place}, Ферганская область.\n` : ""}${input.address ? `Адрес или ориентир, указанный жителем: ${input.address}\n` : ""}${img ? "К обращению приложено фото." : ""}`,
       });
       const res = await c.messages.create({
         model: MODEL,

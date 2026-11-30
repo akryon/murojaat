@@ -54,7 +54,7 @@ const dict = {
   k_merged_sub: { uz: "murojaatlarning {p}% — qayta ishlash shart emas", ru: "{p}% обращений — не нужно разбирать повторно" },
 
   digest: { uz: "SI kunlik xulosasi", ru: "Сводка ИИ на сегодня" },
-  digest_rules: { uz: "Qoidalar asosida tuzilgan. Claude ulanganda matnni SI yozadi.", ru: "Собрано по правилам. С подключённым Claude текст пишет ИИ." },
+  digest_rules: { uz: "Bugungi maʼlumotlar asosida avtomatik tuzildi", ru: "Собрано автоматически по данным на сегодня" },
   digest_claude: { uz: "Claude tomonidan yozildi", ru: "Написано Claude" },
 
   f_open: { uz: "Ochiq", ru: "Открытые" },

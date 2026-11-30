@@ -8,6 +8,7 @@ import { dailyDigest } from "@/lib/digest";
 import { CATEGORIES, CATEGORY_IDS, DISTRICTS, STATUSES, districtName, type Category } from "@/lib/domain";
 import { tone, TONE_CLASS } from "@/lib/status";
 import { sql } from "@/lib/db";
+import { AutoSelect } from "@/components/admin/AutoSelect";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Navbat — Murojaat" };
@@ -84,14 +85,16 @@ export default async function Queue({ searchParams }: { searchParams: Promise<SP
           </nav>
           <form className="ml-auto flex flex-wrap gap-2" action="/admin/queue">
             <input type="hidden" name="status" value={status} />
-            <Select name="category" value={sp.category} all={t("f_any_cat")} options={CATEGORY_IDS.map((c) => [c, CATEGORIES[c].name[lang]])} />
-            <Select name="district" value={sp.district} all={t("f_any_district")} options={DISTRICTS.map((d) => [d.id, d.name[lang]])} />
-            <Select
+            <AutoSelect name="category" value={sp.category} all={t("f_any_cat")} options={CATEGORY_IDS.map((c) => [c, CATEGORIES[c].name[lang]] as [string, string])} />
+            <AutoSelect name="district" value={sp.district} all={t("f_any_district")} options={DISTRICTS.map((d) => [d.id, d.name[lang]] as [string, string])} />
+            <AutoSelect
               name="sort"
               value={sp.sort}
               options={[["", t("sort_priority")], ["new", t("sort_new")], ["reports", t("sort_reports")]]}
             />
-            <button className="rounded-lg bg-cobalt px-3.5 py-1.5 text-[13px] font-medium text-white hover:bg-cobalt-deep">OK</button>
+            <noscript>
+              <button className="rounded-lg bg-cobalt px-3.5 py-1.5 text-[13px] font-medium text-white">OK</button>
+            </noscript>
           </form>
         </div>
 
@@ -181,20 +184,5 @@ function Kpi({ label, value, tone, sub, href }: { label: string; value: string |
     <Link href={href} className="bg-card p-5 hover:bg-paper">{body}</Link>
   ) : (
     <div className="bg-card p-5">{body}</div>
-  );
-}
-
-function Select({ name, value, options, all }: { name: string; value?: string; options: (readonly [string, string])[]; all?: string }) {
-  return (
-    <select
-      name={name}
-      defaultValue={value ?? ""}
-      className="rounded-lg border border-line bg-card px-2.5 py-1.5 text-[13px] text-ink focus:border-cobalt focus:outline-none"
-    >
-      {all && <option value="">{all}</option>}
-      {options.map(([v, l]) => (
-        <option key={v} value={v}>{l}</option>
-      ))}
-    </select>
   );
 }
