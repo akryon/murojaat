@@ -95,6 +95,7 @@ const dict = {
   proof_add: { uz: "Natija suratini qoʻshish", ru: "Добавить фото результата" },
   need_photo: { uz: "Muammoni yopish uchun bajarilgan ish suratini qoʻshing.", ru: "Чтобы закрыть проблему, добавьте фото выполненной работы." },
   remove: { uz: "Olib tashlash", ru: "Убрать" },
+  failed: { uz: "Saqlanmadi. Internetni tekshirib, sahifani yangilang va qayta urinib koʻring.", ru: "Не сохранилось. Проверьте интернет, обновите страницу и попробуйте снова." },
   escalated: { uz: "Hokimlikda", ru: "У хокимията" },
   escalated_long: { uz: "Muddat oʻtgani uchun viloyat hokimligiga yuborilgan", ru: "Передано в хокимият области из-за сорванного срока" },
   supporters: { uz: "qoʻllab-quvvatladi", ru: "поддержали" },

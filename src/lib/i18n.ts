@@ -101,7 +101,7 @@ const dict = {
   ai_s4: { uz: "Ustuvorlik va muddat belgilanmoqda", ru: "Ставлю приоритет и срок" },
   f_err_text: { uz: "Muammoni kamida 15 ta belgida tasvirlab bering.", ru: "Опишите проблему хотя бы в 15 символах." },
   f_err_place: { uz: "Joyni xaritada belgilang.", ru: "Отметьте место на карте." },
-  f_err_server: { uz: "Murojaat yuborilmadi. Internetni tekshirib, qayta urinib koʻring.", ru: "Обращение не отправлено. Проверьте интернет и попробуйте снова." },
+  f_err_server: { uz: "Murojaat yuborilmadi. Internetni tekshiring, sahifani yangilang va qayta yuboring — yozganlaringiz saqlanib qoladi.", ru: "Обращение не отправлено. Проверьте интернет, обновите страницу и отправьте снова — текст сохранится." },
   f_err_geo: { uz: "Joylashuvni aniqlab boʻlmadi. Xaritada qoʻlda belgilang.", ru: "Не удалось определить местоположение. Отметьте место на карте вручную." },
 
   // track

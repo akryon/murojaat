@@ -145,6 +145,7 @@ export default async function IssuePage({ params }: { params: Promise<{ id: stri
                 photo_add: t("proof_add"),
                 need_photo: t("need_photo"),
                 remove: t("remove"),
+                failed: t("failed"),
               }}
             />
           </section>

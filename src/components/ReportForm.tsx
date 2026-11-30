@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState, useTransition } from "react";
+import { useEffect, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Camera, LocateFixed, X, Loader2 } from "lucide-react";
 import { CityMap } from "@/components/map";
@@ -30,6 +30,21 @@ export function ReportForm({ lang, L }: { lang: "uz" | "ru"; L: Labels }) {
   const [analysing, setAnalysing] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
 
+  // Keep a draft so nothing is lost if the page has to be reloaded.
+  useEffect(() => {
+    try {
+      const d = JSON.parse(localStorage.getItem("mj-draft") || "{}");
+      if (d.text) setText(d.text);
+      if (d.address) setAddress(d.address);
+      if (d.contact) setContact(d.contact);
+    } catch {}
+  }, []);
+  useEffect(() => {
+    try {
+      localStorage.setItem("mj-draft", JSON.stringify({ text, address, contact }));
+    } catch {}
+  }, [text, address, contact]);
+
   function locate() {
     if (!navigator.geolocation) return setError(L.f_err_geo);
     setLocating(true);
@@ -56,15 +71,26 @@ export function ReportForm({ lang, L }: { lang: "uz" | "ru"; L: Labels }) {
     setError(null);
     setAnalysing(true);
     start(async () => {
-      // Let the steps play for at least ~2.4s so the analysis is readable.
-      const [r] = await Promise.all([
-        submitReport({ text, lat: pick[0], lng: pick[1], address, contact, photo, lang }),
-        new Promise((res) => setTimeout(res, 2400)),
-      ]);
-      if (r?.ok) router.push(`/track/${r.code}?new=1`);
-      else {
+      try {
+        // Let the steps play for at least ~2.4s so the analysis is readable.
+        const [r] = await Promise.all([
+          submitReport({ text, lat: pick[0], lng: pick[1], address, contact, photo, lang }),
+          new Promise((res) => setTimeout(res, 2400)),
+        ]);
+        if (r?.ok) {
+          try {
+            localStorage.removeItem("mj-draft");
+          } catch {}
+          router.push(`/track/${r.code}?new=1`);
+        }
+        else {
+          setAnalysing(false);
+          setError(r?.error === "text" ? L.f_err_text : r?.error === "place" ? L.f_err_place : L.f_err_server);
+        }
+      } catch {
+        // Network drop or the site was updated while this page was open.
         setAnalysing(false);
-        setError(r?.error === "text" ? L.f_err_text : r?.error === "place" ? L.f_err_place : L.f_err_server);
+        setError(L.f_err_server);
       }
     });
   }
@@ -111,7 +137,12 @@ export function ReportForm({ lang, L }: { lang: "uz" | "ru"; L: Labels }) {
             className="sr-only"
             onChange={async (e) => {
               const f = e.target.files?.[0];
-              if (f) setPhoto(await compress(f));
+              if (!f) return;
+              try {
+                setPhoto(await compress(f));
+              } catch {
+                setError(L.f_err_server);
+              }
             }}
           />
           {photo ? (

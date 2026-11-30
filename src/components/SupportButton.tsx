@@ -21,12 +21,16 @@ export function SupportButton({ id, count, labels }: { id: number; count: number
       disabled={done || pending}
       onClick={() =>
         start(async () => {
-          const r = await supportAction(id);
-          setDone(true);
-          if (r.ok && r.weight) setN(r.weight);
           try {
-            localStorage.setItem(`sup-${id}`, "1");
-          } catch {}
+            const r = await supportAction(id);
+            setDone(true);
+            if (r.ok && r.weight) setN(r.weight);
+            try {
+              localStorage.setItem(`sup-${id}`, "1");
+            } catch {}
+          } catch {
+            /* network error: leave the button active so the user can retry */
+          }
         })
       }
       className={`mt-2.5 flex w-full items-center justify-center gap-1.5 rounded-lg px-3 py-2 text-[13px] font-semibold transition-colors ${

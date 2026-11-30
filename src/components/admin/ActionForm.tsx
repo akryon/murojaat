@@ -8,7 +8,7 @@ import { compressImage } from "@/lib/compress";
 import type { Status } from "@/lib/domain";
 
 type Btn = { status: Status; label: string };
-type Labels = { note: string; note_ph: string; photo: string; photo_hint: string; photo_add: string; need_photo: string; remove: string };
+type Labels = { note: string; note_ph: string; photo: string; photo_hint: string; photo_add: string; need_photo: string; remove: string; failed: string };
 
 export function ActionForm({ id, buttons, L }: { id: number; buttons: Btn[]; L: Labels }) {
   const router = useRouter();
@@ -28,12 +28,16 @@ export function ActionForm({ id, buttons, L }: { id: number; buttons: Btn[]; L: 
     setError(null);
     setBusy(status);
     start(async () => {
-      const r = await changeStatus(id, status, note, status === "resolved" ? photo : null);
-      if (!r.ok) setError(r.error === "photo" ? L.need_photo : "Error");
-      else {
-        setNote("");
-        setPhoto(null);
-        router.refresh();
+      try {
+        const r = await changeStatus(id, status, note, status === "resolved" ? photo : null);
+        if (!r.ok) setError(r.error === "photo" ? L.need_photo : L.failed);
+        else {
+          setNote("");
+          setPhoto(null);
+          router.refresh();
+        }
+      } catch {
+        setError(L.failed);
       }
       setBusy(null);
     });
@@ -63,8 +67,12 @@ export function ActionForm({ id, buttons, L }: { id: number; buttons: Btn[]; L: 
             onChange={async (e) => {
               const f = e.target.files?.[0];
               if (f) {
-                setPhoto(await compressImage(f));
-                setError(null);
+                try {
+                  setPhoto(await compressImage(f));
+                  setError(null);
+                } catch {
+                  setError(L.failed);
+                }
               }
             }}
           />
