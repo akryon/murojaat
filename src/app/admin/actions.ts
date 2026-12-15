@@ -2,22 +2,23 @@
 
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
-import { getRole, login, logout, demoLogin } from "@/lib/auth";
-import { getIssue, setStatus, assignIssue } from "@/lib/queries";
-import { CATEGORY_IDS, STATUSES, type Category, type Status } from "@/lib/domain";
-import { allowedNext, parseRole } from "@/lib/roles";
+import { getSession, loginWithCredentials, logout } from "@/lib/auth";
+import { reassignIssue, resetDemoData, setStatus } from "@/lib/queries";
+import {
+  CATEGORY_IDS,
+  DISTRICTS,
+  STATUSES,
+  type Category,
+  type Priority,
+  type Status,
+} from "@/lib/domain";
 
-export async function doLogin(_: unknown, formData: FormData) {
-  const ok = await login(String(formData.get("password") ?? ""));
-  if (!ok) return { error: true };
-  redirect("/admin");
-}
-
-export async function enterAs(role: string) {
-  const r = parseRole(role);
-  if (!r) redirect("/admin/login");
-  await demoLogin(r);
-  redirect("/admin/queue");
+export async function doLogin(_prev: unknown, formData: FormData) {
+  const username = String(formData.get("username") ?? "").trim();
+  const password = String(formData.get("password") ?? "");
+  const session = await loginWithCredentials(username, password);
+  if (!session) return { error: true };
+  redirect(session.role === "leader" ? "/admin/analytics" : "/admin/queue");
 }
 
 export async function doLogout() {
@@ -30,34 +31,97 @@ export async function changeStatus(
   status: Status,
   note: string,
   photo: string | null,
-  category?: string,
 ): Promise<{ ok: boolean; error?: string }> {
-  const role = await getRole();
-  if (!role) redirect("/admin/login");
-  if (!id || !(status in STATUSES)) return { ok: false, error: "bad" };
-  const data = await getIssue(id);
-  if (!data) return { ok: false, error: "bad" };
-  // Each role may only make its own moves: the hokimiyat hands over, the agency works.
-  if (!allowedNext(role, data.issue).includes(status)) return { ok: false, error: "role" };
-  const comment = note.trim().slice(0, 500) || null;
-
-  if (status === "assigned") {
-    const cat = (category && CATEGORY_IDS.includes(category as Category) ? category : data.issue.category) as Category;
-    await assignIssue(id, cat, comment);
-  } else {
-    const after = photo && photo.startsWith("data:image/") && photo.length < 3_000_000 ? photo : null;
-    // A problem can be marked solved only with photo evidence of the result.
-    if (status === "resolved" && !after) return { ok: false, error: "photo" };
-    const returned = status === "new" && role.kind === "agency";
-    await setStatus(
-      id,
-      status,
-      returned ? `Служба вернула проблему в хокимият${comment ? `: ${comment}` : ""}` : comment,
-      after,
-      role.kind === "hokimiyat" ? "hokimiyat" : "agency",
-    );
+  const session = await getSession();
+  if (!session) redirect("/admin/login");
+  if (session.role !== "dispatcher" && session.role !== "admin") {
+    return { ok: false, error: "forbidden" };
   }
+  if (!Number.isInteger(id) || id <= 0 || !(status in STATUSES)) {
+    return { ok: false, error: "bad" };
+  }
+  const cleanPhoto =
+    photo && (photo.startsWith("data:image/") || photo.startsWith("/api/media/")) && photo.length < 3_500_000
+      ? photo
+      : null;
+
+  if (status === "resolved" && !cleanPhoto) {
+    return { ok: false, error: "photo" };
+  }
+
+  const res = await setStatus(id, status, note.trim().slice(0, 500) || null, cleanPhoto, session.username);
+  if (!res.ok) {
+    const mapped =
+      res.error === "photo_required" || res.error === "invalid_photo"
+        ? "photo"
+        : res.error === "invalid_transition"
+          ? "transition"
+          : res.error;
+    return { ok: false, error: mapped };
+  }
+
   revalidatePath(`/admin/issues/${id}`);
   revalidatePath("/admin/queue");
+  revalidatePath("/admin/analytics");
+  revalidatePath("/");
   return { ok: true };
+}
+
+export async function doReassign(
+  id: number,
+  patch: { category?: Category; priority?: Priority; district?: string; note?: string | null },
+): Promise<{ ok: boolean; error?: string }> {
+  const session = await getSession();
+  if (!session) redirect("/admin/login");
+  if (session.role !== "dispatcher" && session.role !== "admin") {
+    return { ok: false, error: "forbidden" };
+  }
+  if (!Number.isInteger(id) || id <= 0) return { ok: false, error: "bad" };
+
+  if (patch.category && !CATEGORY_IDS.includes(patch.category)) {
+    return { ok: false, error: "bad_category" };
+  }
+  if (patch.priority && !(["urgent", "high", "normal"] as Priority[]).includes(patch.priority)) {
+    return { ok: false, error: "bad_priority" };
+  }
+  if (patch.district && !DISTRICTS.some((d) => d.id === patch.district)) {
+    return { ok: false, error: "bad_district" };
+  }
+
+  const res = await reassignIssue(
+    id,
+    {
+      category: patch.category,
+      priority: patch.priority,
+      district: patch.district,
+      note: patch.note?.trim().slice(0, 300) || null,
+    },
+    session.username,
+  );
+  if (!res.ok) return { ok: false, error: res.error };
+
+  revalidatePath(`/admin/issues/${id}`);
+  revalidatePath("/admin/queue");
+  revalidatePath("/admin/analytics");
+  return { ok: true };
+}
+
+export async function doResetDemo(): Promise<{
+  ok: boolean;
+  error?: string;
+  counts?: { issues: number; reports: number; events: number; outbox: number };
+}> {
+  const session = await getSession();
+  if (!session) redirect("/admin/login");
+  if (session.role !== "admin") {
+    return { ok: false, error: "forbidden" };
+  }
+
+  const counts = await resetDemoData();
+  revalidatePath("/", "layout");
+  revalidatePath("/map");
+  revalidatePath("/admin/queue");
+  revalidatePath("/admin/analytics");
+  revalidatePath("/admin/map");
+  return { ok: true, counts };
 }

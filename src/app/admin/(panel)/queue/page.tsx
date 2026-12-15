@@ -1,180 +1,382 @@
 import Link from "next/link";
-import { Sparkles, Users, Wrench } from "lucide-react";
-import { getRole } from "@/lib/auth";
-import { roleName } from "@/lib/roles";
+import { Activity, AlertTriangle, Search, Users, X } from "lucide-react";
+import { getSession } from "@/lib/auth";
 import { getLang } from "@/lib/lang";
 import { ta } from "@/lib/i18n-admin";
 import { fmtDuration } from "@/lib/i18n";
 import { listIssues, totals } from "@/lib/queries";
 import { dailyDigest } from "@/lib/digest";
-import { CATEGORIES, CATEGORY_IDS, DISTRICTS, STATUSES, districtName, type Category } from "@/lib/domain";
+import {
+  CATEGORIES,
+  CATEGORY_IDS,
+  DISTRICTS,
+  STATUSES,
+  districtName,
+  formatIssueTitle,
+  pickLang,
+  type Category,
+  type Channel,
+} from "@/lib/domain";
 import { tone, TONE_CLASS } from "@/lib/status";
-import { sql } from "@/lib/db";
 import { AutoSelect } from "@/components/admin/AutoSelect";
+import { ResetDemoButton } from "@/components/admin/ResetDemoButton";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Navbat — Murojaat" };
 
-type SP = { status?: string; category?: string; district?: string; sort?: string };
+type SP = {
+  status?: string;
+  category?: string;
+  district?: string;
+  sort?: string;
+  q?: string;
+  needs_review?: string;
+};
 
 export default async function Queue({ searchParams }: { searchParams: Promise<SP> }) {
   const sp = await searchParams;
-  const role = await getRole();
-  const agency = role?.kind === "agency" ? role.category : undefined;
-  const status = sp.status ?? "open";
-  const lang = await getLang();
+  const reviewOnly = sp.needs_review === "1" || sp.needs_review === "true";
+  const status = sp.status ?? (reviewOnly ? "all" : "open");
+  const q = sp.q?.trim() ?? "";
+
+  const [session, lang] = await Promise.all([getSession(), getLang()]);
   const t = ta(lang);
-  const [issues, tot, digest, [urgent]] = await Promise.all([
-    listIssues({ ...sp, category: agency ? undefined : sp.category, agency, status: status === "all" ? undefined : status }),
-    totals(agency),
-    agency ? Promise.resolve(null) : dailyDigest(lang),
-    agency
-      ? sql<{ n: number }[]>`select count(*)::int as n from issues where priority = 'urgent' and category = ${agency} and status in ('assigned','in_progress')`
-      : sql<{ n: number }[]>`select count(*)::int as n from issues where priority = 'urgent' and status in ('new','assigned','in_progress')`,
+
+  const [issues, tot, digest] = await Promise.all([
+    listIssues({
+      status: status === "all" ? undefined : status,
+      category: sp.category,
+      district: sp.district,
+      sort: sp.sort,
+      q: q || undefined,
+      needs_review: reviewOnly ? "1" : undefined,
+    }),
+    totals(),
+    dailyDigest(lang),
   ]);
+
   const mergedPct = tot.reports ? Math.round((tot.merged / tot.reports) * 100) : 0;
 
   const href = (patch: Partial<SP>) => {
-    const q = new URLSearchParams();
-    const next = { ...sp, status, ...patch };
-    for (const [k, v] of Object.entries(next)) if (v) q.set(k, v);
-    return `/admin/queue?${q}`;
+    const qs = new URLSearchParams();
+    const next: SP = {
+      status,
+      category: sp.category,
+      district: sp.district,
+      sort: sp.sort,
+      q: q || undefined,
+      needs_review: reviewOnly ? "1" : undefined,
+      ...patch,
+    };
+    for (const [k, v] of Object.entries(next)) {
+      if (v) qs.set(k, v);
+    }
+    const str = qs.toString();
+    return str ? `/admin/queue?${str}` : "/admin/queue";
   };
 
+  const channelLabel = (ch: Channel) =>
+    ch === "telegram" ? t("ch_telegram") : ch === "voice" ? t("ch_voice") : t("ch_web");
+
+  const tabs: { key: string; label: string; link: string; active: boolean; count?: number }[] = [
+    {
+      key: "open",
+      label: t("f_open"),
+      link: href({ status: "open", needs_review: undefined }),
+      active: !reviewOnly && status === "open",
+    },
+    {
+      key: "overdue",
+      label: t("f_overdue"),
+      link: href({ status: "overdue", needs_review: undefined }),
+      active: !reviewOnly && status === "overdue",
+      count: tot.overdue > 0 ? tot.overdue : undefined,
+    },
+    {
+      key: "needs_review",
+      label: t("f_needs_review"),
+      link: href({ status: "all", needs_review: "1" }),
+      active: reviewOnly,
+      count: tot.needs_review > 0 ? tot.needs_review : undefined,
+    },
+    {
+      key: "new",
+      label: t("f_new"),
+      link: href({ status: "new", needs_review: undefined }),
+      active: !reviewOnly && status === "new",
+    },
+    {
+      key: "resolved",
+      label: t("f_resolved"),
+      link: href({ status: "resolved", needs_review: undefined }),
+      active: !reviewOnly && status === "resolved",
+    },
+    {
+      key: "all",
+      label: t("f_all"),
+      link: href({ status: "all", needs_review: undefined }),
+      active: !reviewOnly && status === "all",
+    },
+  ];
+
   return (
-    <div className="space-y-6">
-      <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_420px]">
-        <section className="grid grid-cols-2 gap-px overflow-hidden rounded-[20px] border border-line bg-line sm:grid-cols-3">
+    <div className="space-y-5">
+      <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_400px]">
+        <section className="grid grid-cols-2 gap-3 sm:grid-cols-3">
           <Kpi label={t("k_open")} value={tot.open} />
-          <Kpi label={t("k_overdue")} value={tot.overdue} tone="pom" href={href({ status: "overdue" })} />
-          <Kpi label={t("k_urgent")} value={urgent.n} tone="pom" />
+          <Kpi
+            label={t("k_overdue")}
+            value={tot.overdue}
+            tone="crimson"
+            href={href({ status: "overdue", needs_review: undefined })}
+          />
+          <Kpi label={t("k_urgent")} value={tot.urgent} tone="crimson" />
           <Kpi label={t("k_time")} value={tot.avg_hours ? fmtDuration(tot.avg_hours, lang) : "—"} />
           <Kpi label={t("k_rating")} value={tot.avg_rating ? `${tot.avg_rating.toFixed(1)} / 5` : "—"} />
-          <Kpi label={t("k_merged")} value={tot.merged} tone="cobalt" sub={t("k_merged_sub", { p: mergedPct })} />
+          <Kpi
+            label={t("k_merged")}
+            value={tot.merged}
+            tone="accent"
+            sub={t("k_merged_sub", { p: mergedPct })}
+          />
         </section>
 
-        {role?.kind === "agency" || !digest ? (
-          <section className="rounded-[20px] bg-ink p-6 text-white">
-            <h2 className="flex items-center gap-2 text-[15px] font-semibold">
-              <Wrench className="h-4 w-4 text-[#7fe0e7]" /> {t("my_agency")}
+        <section className="flex flex-col rounded-xl border border-line bg-surface p-5">
+          <div className="flex items-center justify-between gap-2">
+            <h2 className="flex items-center gap-2 text-[14.5px] font-semibold text-ink">
+              <Activity className="h-4 w-4 text-accent" />
+              {t("digest")}
             </h2>
-            <p className="mt-3 font-display text-[20px] font-semibold leading-snug">{role ? roleName(role, lang) : ""}</p>
-            <p className="mt-3 text-[14px] leading-snug text-white/75">{t("my_agency_d")}</p>
-          </section>
-        ) : (
-        <section className="rounded-[20px] bg-ink p-6 text-white">
-          <h2 className="flex items-center gap-2 text-[15px] font-semibold">
-            <Sparkles className="h-4 w-4 text-[#7fe0e7]" /> {t("digest")}
-          </h2>
-          <ul className="mt-4 space-y-3 text-[14px] leading-snug text-white/85">
-            {digest.lines.map((l, i) => (
-              <li key={i} className="flex gap-2.5">
-                <span className="mt-[7px] h-1.5 w-1.5 shrink-0 rounded-full bg-[#7fe0e7]" />
-                <span>{l}</span>
+            <span className="rounded-md border border-line bg-surface-2 px-2 py-0.5 font-mono text-[11px] text-muted">
+              {digest.model}
+            </span>
+          </div>
+          <ul className="mt-3.5 space-y-2.5 text-[13.5px] leading-snug text-ink-2">
+            {digest.lines.map((line, idx) => (
+              <li key={idx} className="flex gap-2.5">
+                <span className="mt-[7px] h-1.5 w-1.5 shrink-0 rounded-full bg-accent" />
+                <span>{line}</span>
               </li>
             ))}
           </ul>
-          <p className="mt-4 text-[12px] text-white/45">{digest.source === "claude" ? t("digest_claude") : t("digest_rules")}</p>
+          <p className="mt-auto pt-3.5 font-mono text-[11.5px] text-muted">
+            {t("digest_source")}: {digest.model}
+          </p>
         </section>
-        )}
       </div>
 
-      <section className="rounded-[20px] border border-line bg-card">
-        <div className="flex flex-wrap items-center gap-3 border-b border-line px-5 py-4">
-          <nav className="flex flex-wrap gap-1" aria-label="status">
-            {([
-              ["open", t("f_open")],
-              ["overdue", t("f_overdue")],
-              agency ? (["assigned", t("f_tasks")] as const) : (["new", t("f_new")] as const),
-              ["resolved", t("f_resolved")],
-              ["all", t("f_all")],
-            ] as const).map(([v, l]) => (
+      <section className="rounded-xl border border-line bg-surface">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line px-4 py-3.5 sm:px-5">
+          <nav className="flex flex-wrap items-center gap-1.5" aria-label="status">
+            {tabs.map((tab) => (
               <Link
-                key={v}
-                href={href({ status: v })}
-                aria-current={status === v ? "page" : undefined}
-                className={`rounded-full px-3.5 py-1.5 text-[13px] ${status === v ? "bg-ink text-white" : "text-ink-2 hover:bg-paper"}`}
+                key={tab.key}
+                href={tab.link}
+                aria-current={tab.active ? "page" : undefined}
+                className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-[13px] font-medium transition-colors ${
+                  tab.active
+                    ? "bg-ink text-surface"
+                    : "text-ink-2 hover:bg-surface-2 hover:text-ink"
+                }`}
               >
-                {l}
+                <span>{tab.label}</span>
+                {tab.count != null && (
+                  <span
+                    className={`rounded-md px-1.5 py-0.5 font-mono text-[11px] tnum ${
+                      tab.active
+                        ? "bg-surface/20 text-surface"
+                        : tab.key === "overdue"
+                          ? "bg-crimson-soft text-crimson"
+                          : "bg-amber-soft text-amber"
+                    }`}
+                  >
+                    {tab.count}
+                  </span>
+                )}
               </Link>
             ))}
           </nav>
-          <form className="ml-auto flex flex-wrap gap-2" action="/admin/queue">
-            <input type="hidden" name="status" value={status} />
-            {!agency && (
-              <AutoSelect name="category" value={sp.category} all={t("f_any_cat")} options={CATEGORY_IDS.map((c) => [c, CATEGORIES[c].name[lang]] as [string, string])} />
-            )}
-            <AutoSelect name="district" value={sp.district} all={t("f_any_district")} options={DISTRICTS.map((d) => [d.id, d.name[lang]] as [string, string])} />
-            <AutoSelect
-              name="sort"
-              value={sp.sort}
-              options={[["", t("sort_priority")], ["new", t("sort_new")], ["reports", t("sort_reports")]]}
+
+          {session?.role === "admin" && (
+            <ResetDemoButton
+              L={{
+                button: t("reset_demo"),
+                confirm: t("reset_demo_confirm"),
+                yes: t("reset_demo_yes"),
+                cancel: t("reset_demo_cancel"),
+                busy: t("reset_demo_busy"),
+                done: t("reset_demo_done"),
+                err: t("reset_demo_err"),
+              }}
             />
-            <noscript>
-              <button className="rounded-lg bg-cobalt px-3.5 py-1.5 text-[13px] font-medium text-white">OK</button>
-            </noscript>
-          </form>
+          )}
         </div>
 
+        <form
+          action="/admin/queue"
+          className="flex flex-wrap items-center gap-2 border-b border-line bg-surface-2/40 px-4 py-3 sm:px-5"
+        >
+          <input type="hidden" name="status" value={status} />
+          {reviewOnly && <input type="hidden" name="needs_review" value="1" />}
+
+          <div className="relative min-w-[220px] flex-1">
+            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted" />
+            <input
+              type="search"
+              name="q"
+              defaultValue={q}
+              placeholder={t("search_ph")}
+              aria-label={t("search_ph")}
+              className="h-9 w-full rounded-lg border border-line bg-surface pl-9 pr-8 text-[13px] text-ink placeholder:text-muted focus:border-accent focus:outline-none"
+            />
+            {q && (
+              <Link
+                href={href({ q: undefined })}
+                aria-label={t("search_clear")}
+                title={t("search_clear")}
+                className="absolute right-2 top-1/2 -translate-y-1/2 rounded p-0.5 text-muted hover:text-ink"
+              >
+                <X className="h-3.5 w-3.5" />
+              </Link>
+            )}
+          </div>
+
+          <button
+            type="submit"
+            className="h-9 rounded-lg border border-line bg-surface px-3 text-[13px] font-medium text-ink transition-colors hover:border-accent hover:text-accent"
+          >
+            {t("search_btn")}
+          </button>
+
+          <AutoSelect
+            name="category"
+            value={sp.category}
+            all={t("f_any_cat")}
+            options={CATEGORY_IDS.map((c) => [c, pickLang(CATEGORIES[c].name, lang)] as [string, string])}
+          />
+          <AutoSelect
+            name="district"
+            value={sp.district}
+            all={t("f_any_district")}
+            options={DISTRICTS.map((d) => [d.id, pickLang(d.name, lang)] as [string, string])}
+          />
+          <AutoSelect
+            name="sort"
+            value={sp.sort}
+            options={[
+              ["", t("sort_priority")],
+              ["new", t("sort_new")],
+              ["reports", t("sort_reports")],
+            ]}
+          />
+        </form>
+
         {issues.length === 0 ? (
-          <p className="px-5 py-14 text-center text-[15px] text-muted">{t("empty")}</p>
+          <p className="px-5 py-14 text-center text-[14.5px] text-muted">{t("empty")}</p>
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[920px] text-left text-[14px]">
-              <thead className="text-[12.5px] text-muted">
-                <tr className="border-b border-line">
+            <table className="w-full min-w-[920px] text-left text-[13.5px]">
+              <thead className="border-b border-line bg-surface-2/60 text-[11.5px] uppercase tracking-wider text-muted">
+                <tr>
                   <th className="w-2 p-0" />
-                  <th className="py-3 pl-4 font-normal">{t("c_problem")}</th>
-                  <th className="py-3 font-normal">{t("c_district")}</th>
-                  <th className="py-3 text-right font-normal">{t("c_reports")}</th>
-                  <th className="py-3 pl-6 font-normal">{t("c_status")}</th>
-                  <th className="py-3 pr-5 text-right font-normal">{t("c_due")}</th>
+                  <th className="py-2.5 pl-4 font-medium">{t("c_problem")}</th>
+                  <th className="py-2.5 font-medium">{t("c_district")}</th>
+                  <th className="py-2.5 text-right font-medium">{t("c_reports")}</th>
+                  <th className="py-2.5 pl-6 font-medium">{t("c_status")}</th>
+                  <th className="py-2.5 pr-5 text-right font-medium">{t("c_due")}</th>
                 </tr>
               </thead>
               <tbody>
                 {issues.map((i) => {
                   const tn = tone(i.status, i.due_at);
-                  const h = (i.due_at.getTime() - Date.now()) / 3600_000;
+                  const h = (i.due_at.getTime() - Date.now()) / 3_600_000;
                   const closed = i.status === "resolved" || i.status === "rejected";
                   return (
-                    <tr key={i.id} className="group border-b border-line/70 last:border-0 hover:bg-paper/70">
+                    <tr
+                      key={i.id}
+                      className="group border-b border-line/70 last:border-0 hover:bg-surface-2/60"
+                    >
                       <td className="p-0">
                         <span
-                          className={`block h-14 w-1 ${i.priority === "urgent" && !closed ? "bg-pom" : i.priority === "high" && !closed ? "bg-saffron" : "bg-transparent"}`}
+                          className={`block h-14 w-1 ${
+                            i.priority === "urgent" && !closed
+                              ? "bg-crimson"
+                              : i.priority === "high" && !closed
+                                ? "bg-amber"
+                                : "bg-transparent"
+                          }`}
                           title={i.priority}
                         />
                       </td>
-                      <td className="max-w-[420px] py-2.5 pl-4">
-                        <Link href={`/admin/issues/${i.id}`} className="block font-medium text-ink group-hover:text-cobalt">
-                          {lang === "uz" ? i.title_uz : i.title_ru}
+                      <td className="max-w-[440px] py-2.5 pl-4 pr-3">
+                        <Link
+                          href={`/admin/issues/${i.id}`}
+                          className="block font-medium text-ink transition-colors group-hover:text-accent"
+                        >
+                          {formatIssueTitle(i, lang)}
                         </Link>
-                        <div className="mt-0.5 truncate text-[12.5px] text-muted">
-                          {CATEGORIES[i.category as Category].agency[lang]}
+                        <div className="mt-1 flex flex-wrap items-center gap-1.5 text-[12px] text-muted">
+                          <span className="truncate">
+                            {CATEGORIES[i.category as Category]
+                              ? pickLang(CATEGORIES[i.category as Category].agency, lang)
+                              : i.category}
+                          </span>
+                          <span className="rounded border border-line bg-surface-2 px-1.5 py-0.5 font-mono text-[10.5px] text-ink-2">
+                            {channelLabel(i.channel)}
+                          </span>
+                          {i.needs_review && (
+                            <span className="inline-flex items-center gap-1 rounded bg-amber-soft px-1.5 py-0.5 text-[11px] font-semibold text-amber">
+                              <AlertTriangle className="h-3 w-3" />
+                              {t("needs_review_badge")}
+                            </span>
+                          )}
                         </div>
                       </td>
                       <td className="py-2.5 text-ink-2">{districtName(i.district, lang)}</td>
                       <td className="py-2.5 text-right">
-                        <span className={`inline-flex items-center gap-1 tnum ${i.report_count >= 5 ? "font-semibold text-cobalt-deep" : "text-ink-2"}`}>
-                          <Users className="h-3.5 w-3.5 opacity-60" /> {i.report_count + i.supporters}
+                        <span
+                          className={`inline-flex items-center gap-1 font-mono text-[13px] tnum ${
+                            i.report_count + i.supporters >= 5
+                              ? "font-semibold text-accent"
+                              : "text-ink-2"
+                          }`}
+                        >
+                          <Users className="h-3.5 w-3.5 opacity-60" />
+                          {i.report_count + i.supporters}
                         </span>
                       </td>
                       <td className="py-2.5 pl-6">
-                        <span className={`rounded-full px-2.5 py-1 text-[12.5px] font-medium ${TONE_CLASS[tn]}`}>
-                          {STATUSES[i.status][lang]}
-                        </span>
-                        {i.escalated_at && !closed && (
-                          <span className="ml-1.5 rounded-full bg-pom px-2 py-1 text-[11.5px] font-medium text-white" title={t("escalated_long")}>
-                            {t("escalated")}
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <span
+                            className={`rounded-md px-2 py-0.5 text-[12px] font-medium ${TONE_CLASS[tn]}`}
+                          >
+                            {pickLang(STATUSES[i.status], lang)}
                           </span>
-                        )}
+                          {i.escalated_at && !closed && (
+                            <span
+                              className="rounded-md bg-crimson px-2 py-0.5 text-[11px] font-semibold text-white"
+                              title={t("escalated_long")}
+                            >
+                              {t("escalated")}
+                            </span>
+                          )}
+                        </div>
                       </td>
-                      <td className={`py-2.5 pr-5 text-right tnum ${tn === "overdue" ? "font-medium text-pom" : "text-ink-2"}`}>
+                      <td
+                        className={`py-2.5 pr-5 text-right font-mono text-[12.5px] tnum ${
+                          tn === "overdue" ? "font-semibold text-crimson" : "text-ink-2"
+                        }`}
+                      >
                         {closed ? (
                           <span className="text-muted">{t("closed")}</span>
                         ) : h < 0 ? (
-                          <>{fmtDuration(h, lang)} {t("late")}</>
+                          <>
+                            {fmtDuration(h, lang)} {t("late")}
+                          </>
                         ) : (
-                          <>{fmtDuration(h, lang)} {t("left")}</>
+                          <>
+                            {fmtDuration(h, lang)} {t("left")}
+                          </>
                         )}
                       </td>
                     </tr>
@@ -189,18 +391,40 @@ export default async function Queue({ searchParams }: { searchParams: Promise<SP
   );
 }
 
-function Kpi({ label, value, tone, sub, href }: { label: string; value: string | number; tone?: "pom" | "cobalt"; sub?: string; href?: string }) {
-  const color = tone === "pom" ? "text-pom" : tone === "cobalt" ? "text-cobalt" : "text-ink";
+function Kpi({
+  label,
+  value,
+  tone,
+  sub,
+  href,
+}: {
+  label: string;
+  value: string | number;
+  tone?: "crimson" | "accent";
+  sub?: string;
+  href?: string;
+}) {
+  const color =
+    tone === "crimson" ? "text-crimson" : tone === "accent" ? "text-accent" : "text-ink";
   const body = (
     <>
-      <div className="text-[13px] text-muted">{label}</div>
-      <div className={`mt-2 font-display text-[26px] font-semibold leading-none tnum ${color}`}>{value}</div>
-      {sub && <div className="mt-2 text-[12px] leading-snug text-muted">{sub}</div>}
+      <div className="text-[12.5px] font-medium text-muted">{label}</div>
+      <div className={`mt-2 font-mono text-[24px] font-semibold leading-none tnum ${color}`}>
+        {value}
+      </div>
+      {sub && <div className="mt-2 text-[11.5px] leading-snug text-muted">{sub}</div>}
     </>
   );
-  return href ? (
-    <Link href={href} className="bg-card p-5 hover:bg-paper">{body}</Link>
-  ) : (
-    <div className="bg-card p-5">{body}</div>
-  );
+
+  if (href) {
+    return (
+      <Link
+        href={href}
+        className="rounded-xl border border-line bg-surface p-4 transition-colors hover:border-accent"
+      >
+        {body}
+      </Link>
+    );
+  }
+  return <div className="rounded-xl border border-line bg-surface p-4">{body}</div>;
 }

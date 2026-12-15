@@ -1,55 +1,134 @@
+import { createHmac, timingSafeEqual } from "node:crypto";
 import { cookies } from "next/headers";
-import { createHash } from "node:crypto";
-import { parseRole, roleToString, type Role } from "./roles";
+import type { Role } from "./domain";
 
-const COOKIE = "murojaat_admin";
+const COOKIE = "murojaat_session";
+const SESSION_TTL_SEC = 60 * 60 * 24 * 7; // 7 days
 
-function secret() {
-  return process.env.ADMIN_PASSWORD || "murojaat-2026";
+export type Session = {
+  role: Role;
+  username: string;
+  exp: number;
+};
+
+export type DemoCredential = {
+  role: Role;
+  username: string;
+  password: string;
+};
+
+function getSecret(): string {
+  const explicit = process.env.SESSION_SECRET?.trim();
+  if (explicit) return explicit;
+  const fallback = process.env.ADMIN_PASSWORD?.trim() || "murojaat-2026";
+  return `murojaat-session-v2:${fallback}`;
 }
 
-function sign(role: string) {
-  return createHash("sha256").update(`murojaat:${secret()}:${role}`).digest("hex");
+function getAccounts(): DemoCredential[] {
+  return [
+    {
+      role: "dispatcher",
+      username: "dispatcher",
+      password: process.env.DISPATCHER_PASSWORD?.trim() || "disp-2026",
+    },
+    {
+      role: "leader",
+      username: "leader",
+      password: process.env.LEADER_PASSWORD?.trim() || "hokim-2026",
+    },
+    {
+      role: "admin",
+      username: "admin",
+      password: process.env.ADMIN_PASSWORD?.trim() || "murojaat-2026",
+    },
+  ];
 }
 
-// The cookie holds the role and its signature, e.g. "agency:gas.<hash>".
-export async function getRole(): Promise<Role | null> {
-  const v = (await cookies()).get(COOKIE)?.value;
-  if (!v) return null;
-  const i = v.lastIndexOf(".");
-  if (i < 0) return null;
-  const role = v.slice(0, i);
-  if (v.slice(i + 1) !== sign(role)) return null;
-  return parseRole(role);
+function safeEqualString(a: string, b: string): boolean {
+  const ab = Buffer.from(a, "utf8");
+  const bb = Buffer.from(b, "utf8");
+  if (ab.length !== bb.length) return false;
+  return timingSafeEqual(ab, bb);
 }
 
-export async function isAdmin() {
-  return (await getRole()) !== null;
+export function signSession(session: Session): string {
+  const payload = Buffer.from(JSON.stringify(session), "utf8").toString("base64url");
+  const sig = createHmac("sha256", getSecret()).update(payload).digest("base64url");
+  return `${payload}.${sig}`;
 }
 
-async function setRole(r: Role) {
-  const role = roleToString(r);
-  (await cookies()).set(COOKIE, `${role}.${sign(role)}`, {
+export function verifySessionToken(token: string | undefined | null): Session | null {
+  if (!token) return null;
+  const dot = token.indexOf(".");
+  if (dot <= 0) return null;
+  const payload = token.slice(0, dot);
+  const sig = token.slice(dot + 1);
+  if (!payload || !sig) return null;
+
+  const expected = createHmac("sha256", getSecret()).update(payload).digest("base64url");
+  if (!safeEqualString(sig, expected)) return null;
+
+  try {
+    const parsed = JSON.parse(Buffer.from(payload, "base64url").toString("utf8")) as Partial<Session>;
+    if (
+      (parsed.role !== "dispatcher" && parsed.role !== "leader" && parsed.role !== "admin") ||
+      typeof parsed.username !== "string" ||
+      typeof parsed.exp !== "number"
+    ) {
+      return null;
+    }
+    if (parsed.exp <= Math.floor(Date.now() / 1000)) return null;
+    return { role: parsed.role, username: parsed.username, exp: parsed.exp };
+  } catch {
+    return null;
+  }
+}
+
+export function isDemoMode(): boolean {
+  return process.env.DEMO_MODE !== "false";
+}
+
+export function getDemoCredentials(): DemoCredential[] {
+  if (!isDemoMode()) return [];
+  return getAccounts();
+}
+
+export async function getSession(): Promise<Session | null> {
+  const raw = (await cookies()).get(COOKIE)?.value;
+  return verifySessionToken(raw);
+}
+
+export async function isAdmin(): Promise<boolean> {
+  const s = await getSession();
+  return s?.role === "admin";
+}
+
+export async function hasRole(...roles: Role[]): Promise<boolean> {
+  const s = await getSession();
+  return Boolean(s && roles.includes(s.role));
+}
+
+export async function loginWithCredentials(username: string, password: string): Promise<Session | null> {
+  const u = username.trim().toLowerCase();
+  const account = getAccounts().find((a) => a.username === u);
+  if (!account) return null;
+  if (!safeEqualString(password, account.password)) return null;
+
+  const session: Session = {
+    role: account.role,
+    username: account.username,
+    exp: Math.floor(Date.now() / 1000) + SESSION_TTL_SEC,
+  };
+  (await cookies()).set(COOKIE, signSession(session), {
     httpOnly: true,
     sameSite: "lax",
     secure: process.env.NODE_ENV === "production",
     path: "/",
-    maxAge: 60 * 60 * 24 * 7,
+    maxAge: SESSION_TTL_SEC,
   });
+  return session;
 }
 
-export async function login(password: string) {
-  if (password !== secret()) return false;
-  await setRole({ kind: "hokimiyat" });
-  return true;
-}
-
-export async function logout() {
+export async function logout(): Promise<void> {
   (await cookies()).delete(COOKIE);
-}
-
-// Demo mode: the jury picks a role in one click, no password.
-// A production deployment would use staff authentication (e.g. OneID) instead.
-export async function demoLogin(r: Role) {
-  await setRole(r);
 }
