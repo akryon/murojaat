@@ -8,7 +8,7 @@ import { getDemoCredentials, getSession, isDemoMode } from "@/lib/auth";
 import { getLang, getTheme } from "@/lib/lang";
 import { ta } from "@/lib/i18n-admin";
 import { t as tPublic } from "@/lib/i18n";
-import type { Role } from "@/lib/domain";
+import { CATEGORIES, pickLang, type Role } from "@/lib/domain";
 import { LoginForm, type DemoRoleCard } from "./LoginForm";
 
 export const dynamic = "force-dynamic";
@@ -24,18 +24,26 @@ export default async function LoginPage() {
   const t = ta(lang);
   const tp = tPublic(lang);
 
-  const roleMeta: Record<Role, { title: string; desc: string }> = {
+  const roleMeta: Record<Exclude<Role, "agency">, { title: string; desc: string }> = {
     dispatcher: { title: t("role_dispatcher"), desc: t("role_dispatcher_d") },
     leader: { title: t("role_leader"), desc: t("role_leader_d") },
     admin: { title: t("role_admin"), desc: t("role_admin_d") },
   };
 
   const demoRoles: DemoRoleCard[] = isDemoMode()
-    ? getDemoCredentials().map((c) => ({
-        ...c,
-        title: roleMeta[c.role].title,
-        desc: roleMeta[c.role].desc,
-      }))
+    ? getDemoCredentials().map((c) =>
+        c.role === "agency" && c.agency
+          ? {
+              ...c,
+              title: pickLang(CATEGORIES[c.agency].name, lang),
+              desc: pickLang(CATEGORIES[c.agency].agency, lang),
+            }
+          : {
+              ...c,
+              title: roleMeta[c.role as Exclude<Role, "agency">].title,
+              desc: roleMeta[c.role as Exclude<Role, "agency">].desc,
+            },
+      )
     : [];
 
   return (
@@ -85,6 +93,8 @@ export default async function LoginPage() {
             demo_lead: t("demo_lead"),
             demo_autofill: t("demo_autofill"),
             demo_enter: t("demo_enter"),
+            demo_services: t("demo_services"),
+            demo_services_d: t("demo_services_d"),
           }}
         />
 

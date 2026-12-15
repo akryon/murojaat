@@ -3,6 +3,8 @@ import { formatIssueTitle } from "@/lib/domain";
 import { ta } from "@/lib/i18n-admin";
 import { t } from "@/lib/i18n";
 import { mapIssues } from "@/lib/queries";
+import { getSession } from "@/lib/auth";
+import { canSee } from "@/lib/roles";
 import { mapLabels } from "@/lib/labels";
 import { MapExplorer } from "@/components/MapExplorer";
 
@@ -13,7 +15,9 @@ export default async function AdminMap() {
   const lang = await getLang();
   const a = ta(lang);
   const tt = t(lang);
-  const issues = await mapIssues();
+  const session = await getSession();
+  // A service sees only the problems handed over to it.
+  const issues = (await mapIssues()).filter((i) => !session || canSee(session, i));
   const data = issues.map((i) => ({
     ...i,
     title: formatIssueTitle(i, lang),

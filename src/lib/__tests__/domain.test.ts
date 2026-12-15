@@ -35,11 +35,15 @@ describe("domain: status state machine (canTransition)", () => {
     expect(canTransition("new", "resolved")).toBe(false);
     expect(canTransition("new", "new")).toBe(false);
     expect(canTransition("resolved", "new")).toBe(false);
-    expect(canTransition("resolved", "assigned")).toBe(false);
     expect(canTransition("resolved", "rejected")).toBe(false);
     expect(canTransition("rejected", "resolved")).toBe(false);
     expect(canTransition("rejected", "in_progress")).toBe(false);
-    expect(canTransition("in_progress", "new")).toBe(false);
+  });
+
+  it("lets an agency return a problem and the hokimiyat send it back", () => {
+    expect(canTransition("assigned", "new")).toBe(true);
+    expect(canTransition("in_progress", "new")).toBe(true);
+    expect(canTransition("resolved", "assigned")).toBe(true);
   });
 
   it("allows valid operational transitions including reopen paths", () => {

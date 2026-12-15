@@ -2,6 +2,7 @@ import { randomBytes } from "node:crypto";
 import postgres from "postgres";
 import { SCHEMA_SQL } from "./schema";
 import { seedDemo } from "./seed";
+import { DEMO_PURGED_NOTE, isDemoSeedEnabled } from "./demo";
 import { getStorageDir, mirrorReplaceAll, type StoredDigest, type StoredEvent, type StoredIssue, type StoredOutbox, type StoredReport } from "./json-store";
 import { parseLang, type Category, type Channel, type Lang, type Priority, type Status } from "./domain";
 
@@ -181,8 +182,12 @@ async function initPg(): Promise<boolean> {
     await client.begin(async (tx) => {
       await tx`select pg_advisory_xact_lock(424242)`;
       await tx.unsafe(SCHEMA_SQL);
-      const [{ n }] = await tx<{ n: number }[]>`select count(*)::int as n from issues`;
-      if (n === 0) await seedDemo(tx);
+      if (isDemoSeedEnabled()) {
+        const [{ n }] = await tx<{ n: number }[]>`select count(*)::int as n from issues`;
+        if (n === 0) await seedDemo(tx);
+      } else {
+        await purgeDemoPg(tx);
+      }
     });
     await hydrateMirrorFromPg(client);
     globalThis.__mjPgLastError = null;
@@ -232,3 +237,30 @@ export function trackingCode(): string {
   }
   return `MJ-${s}`;
 }
+
+// Removes generated demo data, keeping every real complaint. A demo issue that
+// real people also reported stays (as a real one) with only their reports,
+// flagged for the dispatcher to re-check. Idempotent: does nothing once clean.
+async function purgeDemoPg(tx: postgres.TransactionSql): Promise<void> {
+  const [{ n }] = await tx<{ n: number }[]>`select count(*)::int as n from issues where is_demo`;
+  if (n === 0) return;
+  const mixed = await tx<{ id: number }[]>`
+    select distinct i.id from issues i join reports r on r.issue_id = i.id
+    where i.is_demo and not r.is_demo`;
+  for (const { id } of mixed) {
+    await tx`
+      delete from events e where e.issue_id = ${id}
+        and e.created_at < (select min(created_at) from reports where issue_id = ${id} and not is_demo)`;
+    await tx`delete from reports where issue_id = ${id} and is_demo`;
+    await tx`
+      update issues set is_demo = false, needs_review = true, supporters = 0,
+        status = 'new', resolved_at = null, after_photo = null, after_media_id = null, escalated_at = null,
+        report_count = (select count(*)::int from reports where issue_id = ${id}),
+        updated_at = now()
+      where id = ${id}`;
+    await tx`insert into events (issue_id, note, actor) values (${id}, ${DEMO_PURGED_NOTE}, 'system')`;
+  }
+  await tx`delete from issues where is_demo`;
+  await tx`delete from digest_cache`;
+}
+

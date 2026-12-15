@@ -14,12 +14,13 @@ const dict = {
   to_site: { uz: "Fuqarolar sayti", ru: "Сайт для граждан" },
   logout: { uz: "Chiqish", ru: "Выйти" },
 
-  role_dispatcher: { uz: "Dispetcher", ru: "Диспетчер" },
+  role_dispatcher: { uz: "Hokimlik dispetcheri", ru: "Диспетчер хокимията" },
+  role_agency: { uz: "Xizmat", ru: "Служба" },
   role_leader: { uz: "Rahbar", ru: "Руководитель" },
   role_admin: { uz: "Administrator", ru: "Администратор" },
   role_dispatcher_d: {
-    uz: "Navbatni boshqaradi, holat va toifani oʻzgartiradi, foto-hisobot yuklaydi.",
-    ru: "Ведёт очередь, меняет статусы, переназначает категории и прикладывает фотоотчёт.",
+    uz: "Barcha murojaatlarni koʻradi, SI tahlilini tekshiradi va muammoni kerakli xizmatga yuboradi.",
+    ru: "Видит все обращения, проверяет разбор ИИ и передаёт проблему нужной службе.",
   },
   role_leader_d: {
     uz: "Tahlil, SLA intizomi va hududlar reytingini kuzatadi (faqat koʻrish).",
@@ -61,6 +62,11 @@ const dict = {
     ru: "Заполните форму или войдите сразу, чтобы проверить реальное разделение ролей.",
   },
   demo_autofill: { uz: "Toʻldirish", ru: "Заполнить" },
+  demo_services: { uz: "Xizmatlar", ru: "Службы" },
+  demo_services_d: {
+    uz: "Xizmat faqat hokimlik unga yuborgan muammolarni koʻradi, ularni ishga oladi va foto bilan yopadi.",
+    ru: "Служба видит только проблемы, которые ей передал хокимият, берёт их в работу и закрывает с фото.",
+  },
   demo_enter: { uz: "Kirish", ru: "Войти" },
 
   k_open: { uz: "Ochiq muammolar", ru: "Открытые проблемы" },
@@ -132,7 +138,25 @@ const dict = {
     uz: "Masalan: brigada ertaga 10:00 da keladi",
     ru: "Например: бригада приедет завтра к 10:00",
   },
-  to_assigned: { uz: "Masʼulga yuborish", ru: "Передать исполнителю" },
+  to_assigned: { uz: "Yuborish", ru: "Передать" },
+  assign_to: { uz: "Kimga yuborish", ru: "Кому передать" },
+  ai_pick: { uz: "SI tanlovi", ru: "выбор ИИ" },
+  return_hok: { uz: "Hokimlikka qaytarish", ru: "Вернуть в хокимият" },
+  send_back: { uz: "Xizmatga qayta yuborish", ru: "Вернуть службе" },
+  with_agency: {
+    uz: "Muammo hozir «{a}» xizmatida. Uni ishga olish va yopish faqat shu xizmatning ishi.",
+    ru: "Проблема сейчас у службы «{a}». Взять её в работу и закрыть может только эта служба.",
+  },
+  with_hokimiyat: {
+    uz: "Muammo hali xizmatingizga yuborilmagan yoki yopilgan.",
+    ru: "Проблема ещё не передана вашей службе или уже закрыта.",
+  },
+  my_agency: { uz: "Sizning xizmatingiz", ru: "Ваша служба" },
+  my_agency_d: {
+    uz: "Bu yerda faqat hokimlik sizga yuborgan muammolar. Ularni ishga oling va natija surati bilan yoping. Vakolatingizga kirmasa, hokimlikka qaytaring.",
+    ru: "Здесь только проблемы, которые хокимият передал вашей службе. Возьмите их в работу и закройте с фото результата. Если проблема не ваша, верните её в хокимият.",
+  },
+  f_tasks: { uz: "Yangi topshiriqlar", ru: "Новые задачи" },
   to_in_progress: { uz: "Ishga olish", ru: "Взять в работу" },
   to_resolved: { uz: "Hal qilindi deb belgilash", ru: "Отметить решённой" },
   to_rejected: { uz: "Rad etish", ru: "Отклонить" },

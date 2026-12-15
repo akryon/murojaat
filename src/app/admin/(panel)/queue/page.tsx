@@ -1,10 +1,11 @@
 import Link from "next/link";
-import { Activity, AlertTriangle, Search, Users, X } from "lucide-react";
+import { Activity, AlertTriangle, Search, Users, Wrench, X } from "lucide-react";
 import { getSession } from "@/lib/auth";
+import { isDemoSeedEnabled } from "@/lib/demo";
 import { getLang } from "@/lib/lang";
 import { ta } from "@/lib/i18n-admin";
 import { fmtDuration } from "@/lib/i18n";
-import { listIssues, totals } from "@/lib/queries";
+import { listIssues, totals, type Issue } from "@/lib/queries";
 import { dailyDigest } from "@/lib/digest";
 import {
   CATEGORIES,
@@ -41,19 +42,25 @@ export default async function Queue({ searchParams }: { searchParams: Promise<SP
 
   const [session, lang] = await Promise.all([getSession(), getLang()]);
   const t = ta(lang);
+  const agency = session?.role === "agency" ? session.agency : undefined;
 
-  const [issues, tot, digest] = await Promise.all([
+  const [issues, allTot, digest, mine] = await Promise.all([
     listIssues({
       status: status === "all" ? undefined : status,
-      category: sp.category,
+      category: agency ? undefined : sp.category,
       district: sp.district,
       sort: sp.sort,
       q: q || undefined,
-      needs_review: reviewOnly ? "1" : undefined,
+      needs_review: reviewOnly && !agency ? "1" : undefined,
+      agency,
     }),
     totals(),
-    dailyDigest(lang),
+    agency ? Promise.resolve(null) : dailyDigest(lang),
+    agency ? listIssues({ agency }) : Promise.resolve(null),
   ]);
+
+  // A service's numbers cover only the problems handed over to it.
+  const tot = mine ? agencyTotals(mine) : allTot;
 
   const mergedPct = tot.reports ? Math.round((tot.merged / tot.reports) * 100) : 0;
 
@@ -92,19 +99,30 @@ export default async function Queue({ searchParams }: { searchParams: Promise<SP
       active: !reviewOnly && status === "overdue",
       count: tot.overdue > 0 ? tot.overdue : undefined,
     },
-    {
-      key: "needs_review",
-      label: t("f_needs_review"),
-      link: href({ status: "all", needs_review: "1" }),
-      active: reviewOnly,
-      count: tot.needs_review > 0 ? tot.needs_review : undefined,
-    },
-    {
-      key: "new",
-      label: t("f_new"),
-      link: href({ status: "new", needs_review: undefined }),
-      active: !reviewOnly && status === "new",
-    },
+    ...(agency
+      ? []
+      : [
+          {
+            key: "needs_review",
+            label: t("f_needs_review"),
+            link: href({ status: "all", needs_review: "1" }),
+            active: reviewOnly,
+            count: tot.needs_review > 0 ? tot.needs_review : undefined,
+          },
+        ]),
+    agency
+      ? {
+          key: "assigned",
+          label: t("f_tasks"),
+          link: href({ status: "assigned", needs_review: undefined }),
+          active: !reviewOnly && status === "assigned",
+        }
+      : {
+          key: "new",
+          label: t("f_new"),
+          link: href({ status: "new", needs_review: undefined }),
+          active: !reviewOnly && status === "new",
+        },
     {
       key: "resolved",
       label: t("f_resolved"),
@@ -141,6 +159,18 @@ export default async function Queue({ searchParams }: { searchParams: Promise<SP
           />
         </section>
 
+        {!digest ? (
+          <section className="flex flex-col rounded-xl border border-line bg-surface p-5">
+            <h2 className="flex items-center gap-2 text-[14.5px] font-semibold text-ink">
+              <Wrench className="h-4 w-4 text-amber" />
+              {t("my_agency")}
+            </h2>
+            <p className="mt-2.5 text-[18px] font-semibold leading-snug text-ink">
+              {agency ? pickLang(CATEGORIES[agency].agency, lang) : ""}
+            </p>
+            <p className="mt-2.5 text-[13.5px] leading-relaxed text-ink-2">{t("my_agency_d")}</p>
+          </section>
+        ) : (
         <section className="flex flex-col rounded-xl border border-line bg-surface p-5">
           <div className="flex items-center justify-between gap-2">
             <h2 className="flex items-center gap-2 text-[14.5px] font-semibold text-ink">
@@ -163,6 +193,7 @@ export default async function Queue({ searchParams }: { searchParams: Promise<SP
             {t("digest_source")}: {digest.model}
           </p>
         </section>
+        )}
       </div>
 
       <section className="rounded-xl border border-line bg-surface">
@@ -197,7 +228,7 @@ export default async function Queue({ searchParams }: { searchParams: Promise<SP
             ))}
           </nav>
 
-          {session?.role === "admin" && (
+          {session?.role === "admin" && isDemoSeedEnabled() && (
             <ResetDemoButton
               L={{
                 button: t("reset_demo"),
@@ -248,12 +279,14 @@ export default async function Queue({ searchParams }: { searchParams: Promise<SP
             {t("search_btn")}
           </button>
 
-          <AutoSelect
-            name="category"
-            value={sp.category}
-            all={t("f_any_cat")}
-            options={CATEGORY_IDS.map((c) => [c, pickLang(CATEGORIES[c].name, lang)] as [string, string])}
-          />
+          {!agency && (
+            <AutoSelect
+              name="category"
+              value={sp.category}
+              all={t("f_any_cat")}
+              options={CATEGORY_IDS.map((c) => [c, pickLang(CATEGORIES[c].name, lang)] as [string, string])}
+            />
+          )}
           <AutoSelect
             name="district"
             value={sp.district}
@@ -427,4 +460,23 @@ function Kpi({
     );
   }
   return <div className="rounded-xl border border-line bg-surface p-4">{body}</div>;
+}
+
+// KPIs for one service, computed from its own queue.
+function agencyTotals(list: Issue[]) {
+  const now = Date.now();
+  const open = list.filter((i) => i.status === "assigned" || i.status === "in_progress");
+  const done = list.filter((i) => i.status === "resolved" && i.resolved_at);
+  const hours = done.map((i) => (new Date(i.resolved_at!).getTime() - new Date(i.created_at).getTime()) / 3_600_000);
+  const reports = list.reduce((n, i) => n + i.report_count, 0);
+  return {
+    open: open.length,
+    overdue: open.filter((i) => new Date(i.due_at).getTime() < now).length,
+    urgent: open.filter((i) => i.priority === "urgent").length,
+    needs_review: 0,
+    avg_hours: hours.length ? hours.reduce((a, b) => a + b, 0) / hours.length : null,
+    avg_rating: null as number | null,
+    merged: Math.max(0, reports - list.length),
+    reports,
+  };
 }

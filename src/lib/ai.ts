@@ -282,7 +282,8 @@ export async function findDuplicate(
         }
         if (typeof id === "number" && Number.isInteger(id)) {
           aiCircuitBreaker.recordSuccess(spec.raw);
-          return candidates.some((c) => c.id === id) ? id : null;
+          // Never accept a match of another category, whatever the model says.
+          return candidates.some((c) => c.id === id && c.category === a.category) ? id : null;
         }
       }
 

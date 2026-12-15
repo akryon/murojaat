@@ -3,8 +3,11 @@
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { getSession, loginWithCredentials, logout } from "@/lib/auth";
-import { reassignIssue, resetDemoData, setStatus } from "@/lib/queries";
+import { getIssue, reassignIssue, resetDemoData, setStatus } from "@/lib/queries";
+import { allowedNext } from "@/lib/roles";
+import { isDemoSeedEnabled } from "@/lib/demo";
 import {
+  CATEGORIES,
   CATEGORY_IDS,
   DISTRICTS,
   STATUSES,
@@ -31,14 +34,39 @@ export async function changeStatus(
   status: Status,
   note: string,
   photo: string | null,
+  agency?: string,
 ): Promise<{ ok: boolean; error?: string }> {
   const session = await getSession();
   if (!session) redirect("/admin/login");
-  if (session.role !== "dispatcher" && session.role !== "admin") {
-    return { ok: false, error: "forbidden" };
-  }
   if (!Number.isInteger(id) || id <= 0 || !(status in STATUSES)) {
     return { ok: false, error: "bad" };
+  }
+  const data = await getIssue(id);
+  if (!data) return { ok: false, error: "bad" };
+  // Each role makes only its own moves: the hokimiyat hands over, the agency does the work.
+  if (!allowedNext(session, data.issue).includes(status)) {
+    return { ok: false, error: "forbidden" };
+  }
+  const comment = note.trim().slice(0, 500) || null;
+  const actor = session.role === "agency" ? "agency" : session.username;
+
+  if (status === "assigned") {
+    // The hokimiyat may hand the problem to another agency than the AI picked.
+    let target = data.issue.category as Category;
+    if (agency && CATEGORY_IDS.includes(agency as Category) && agency !== target) {
+      const r = await reassignIssue(id, { category: agency as Category }, actor);
+      if (!r.ok) return { ok: false, error: r.error };
+      target = agency as Category;
+    }
+    const handover = `Передано: ${CATEGORIES[target].agency.ru}${comment ? ` — ${comment}` : ""}`;
+    const res = await setStatus(id, "assigned", handover, null, actor);
+    if (!res.ok) return { ok: false, error: res.error === "invalid_transition" ? "transition" : res.error };
+    revalidatePath(`/admin/issues/${id}`);
+    revalidatePath("/admin/queue");
+    return { ok: true };
+  }
+  if (status === "new" && session.role === "agency") {
+    note = `Служба вернула проблему в хокимият${comment ? `: ${comment}` : ""}`;
   }
   const cleanPhoto =
     photo && (photo.startsWith("data:image/") || photo.startsWith("/api/media/")) && photo.length < 3_500_000
@@ -49,7 +77,7 @@ export async function changeStatus(
     return { ok: false, error: "photo" };
   }
 
-  const res = await setStatus(id, status, note.trim().slice(0, 500) || null, cleanPhoto, session.username);
+  const res = await setStatus(id, status, note.trim().slice(0, 500) || null, cleanPhoto, actor);
   if (!res.ok) {
     const mapped =
       res.error === "photo_required" || res.error === "invalid_photo"
@@ -115,6 +143,10 @@ export async function doResetDemo(): Promise<{
   if (!session) redirect("/admin/login");
   if (session.role !== "admin") {
     return { ok: false, error: "forbidden" };
+  }
+  // Resetting wipes everything and reloads demo data: never on a site with real complaints.
+  if (!isDemoSeedEnabled()) {
+    return { ok: false, error: "demo_disabled" };
   }
 
   const counts = await resetDemoData();

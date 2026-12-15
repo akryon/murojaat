@@ -356,6 +356,7 @@ describe("storage-integrity: rate limiter, media magic bytes & demo reset", () =
   });
 
   it("resetDemoData generates fresh non-all-overdue ratios strictly in Fergana districts", async () => {
+    process.env.SEED_DEMO = "true";
     const res = await resetDemoData();
     expect(res.issues).toBe(80);
     expect(res.reports).toBeGreaterThan(80);

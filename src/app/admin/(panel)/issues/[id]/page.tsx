@@ -1,13 +1,13 @@
 import Link from "next/link";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { AlertTriangle, ArrowLeft, Cpu, Eye, Phone } from "lucide-react";
 import { getSession } from "@/lib/auth";
 import { getIssue } from "@/lib/queries";
+import { allowedNext, canSee } from "@/lib/roles";
 import { getLang } from "@/lib/lang";
 import { ta } from "@/lib/i18n-admin";
 import { fmtDate, fmtDuration } from "@/lib/i18n";
 import {
-  ALLOWED_TRANSITIONS,
   CATEGORIES,
   CATEGORY_IDS,
   DISTRICTS,
@@ -47,21 +47,27 @@ export default async function IssuePage({ params }: { params: Promise<{ id: stri
   const h = (issue.due_at.getTime() - Date.now()) / 3_600_000;
   const open = OPEN_STATUSES.includes(issue.status);
   const first = reports[0];
-  const canMutate = session?.role === "dispatcher" || session?.role === "admin";
-  const nextStatuses = ALLOWED_TRANSITIONS[issue.status] ?? [];
+  if (!session) redirect("/admin/login");
+  // A service opens only problems handed over to it.
+  if (!canSee(session, issue)) redirect("/admin/queue");
+  const canMutate = session.role !== "leader";
+  const canReassign = session.role === "dispatcher" || session.role === "admin";
+  const nextStatuses = allowedNext(session, issue);
 
   const transitionLabel = (s: Status) =>
     s === "assigned"
-      ? t("to_assigned")
+      ? issue.status === "resolved"
+        ? t("send_back")
+        : t("to_assigned")
       : s === "in_progress"
-        ? issue.status === "resolved"
-          ? t("reopen")
-          : t("to_in_progress")
+        ? t("to_in_progress")
         : s === "resolved"
           ? t("to_resolved")
           : s === "rejected"
             ? t("to_rejected")
-            : t("reopen");
+            : session.role === "agency"
+              ? t("return_hok")
+              : t("reopen");
 
   const channelLabel = (ch: Channel) =>
     ch === "telegram" ? t("ch_telegram") : ch === "voice" ? t("ch_voice") : t("ch_web");
@@ -247,12 +253,33 @@ export default async function IssuePage({ params }: { params: Promise<{ id: stri
             <>
               <section className="rounded-xl border border-line bg-surface p-5">
                 <h2 className="text-[15px] font-semibold text-ink">{t("action_title")}</h2>
+                {nextStatuses.length === 0 ? (
+                  <p className="mt-3 rounded-lg border border-line bg-surface-2 px-3.5 py-3 text-[13.5px] leading-snug text-ink-2">
+                    {open && session.role !== "agency"
+                      ? t("with_agency", { a: pickLang(cat.agency, lang) })
+                      : open
+                        ? t("with_hokimiyat")
+                        : t("closed")}
+                  </p>
+                ) : (
                 <ActionForm
                   id={issue.id}
                   buttons={nextStatuses.map((st) => ({
                     status: st,
                     label: transitionLabel(st),
                   }))}
+                  assign={
+                    nextStatuses.includes("assigned")
+                      ? {
+                          label: t("assign_to"),
+                          current: issue.category in CATEGORIES ? issue.category : "other",
+                          ai: t("ai_pick"),
+                          options: CATEGORY_IDS.map(
+                            (c) => [c, pickLang(CATEGORIES[c].agency, lang)] as [string, string],
+                          ),
+                        }
+                      : undefined
+                  }
                   L={{
                     note: t("action_note"),
                     note_ph: t("action_note_ph"),
@@ -264,8 +291,10 @@ export default async function IssuePage({ params }: { params: Promise<{ id: stri
                     failed: t("failed"),
                   }}
                 />
+                )}
               </section>
 
+              {canReassign && (
               <ReassignForm
                 id={issue.id}
                 initial={{
@@ -292,6 +321,7 @@ export default async function IssuePage({ params }: { params: Promise<{ id: stri
                   err: t("reassign_err"),
                 }}
               />
+              )}
             </>
           ) : (
             <section className="rounded-xl border border-amber/35 bg-amber-soft/55 p-5">

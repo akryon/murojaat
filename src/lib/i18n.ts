@@ -8,8 +8,8 @@ const dict = {
   nav_admin: { uz: "Idoralar uchun", ru: "Для служб" },
   region_badge: { uz: "Oʻzbekiston · Fargʻona", ru: "Узбекистан · Фергана" },
   demo_note: {
-    uz: "Bu MVP. Xarita va statistikadagi maʼlumotlar namoyish uchun yaratilgan demo-maʼlumotlar, haqiqiy statistika emas.",
-    ru: "Это MVP. Данные на карте и в статистике — демонстрационные, созданы для показа и не являются реальной статистикой.",
+    uz: "Bu MVP. Xarita va statistikada faqat aholining haqiqiy murojaatlari koʻrsatiladi.",
+    ru: "Это MVP. На карте и в статистике показаны только реальные обращения жителей.",
   },
 
   theme_dark: { uz: "Tungi rejim", ru: "Тёмная тема" },

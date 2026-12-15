@@ -10,13 +10,14 @@ import { getStorageStatus } from "@/lib/db";
 import { getLang, getTheme } from "@/lib/lang";
 import { ta } from "@/lib/i18n-admin";
 import { t as tPublic } from "@/lib/i18n";
-import type { Role } from "@/lib/domain";
+import { CATEGORIES, pickLang, type Role } from "@/lib/domain";
 import { doLogout } from "../actions";
 
 const ROLE_PILL: Record<Role, string> = {
   dispatcher: "bg-accent-soft text-accent",
   leader: "bg-amber-soft text-amber",
   admin: "border border-line bg-surface-2 text-ink",
+  agency: "bg-amber-soft text-amber",
 };
 
 export default async function PanelLayout({ children }: { children: React.ReactNode }) {
@@ -32,12 +33,17 @@ export default async function PanelLayout({ children }: { children: React.ReactN
     dispatcher: t("role_dispatcher"),
     leader: t("role_leader"),
     admin: t("role_admin"),
+    agency:
+      session.role === "agency" && session.agency
+        ? pickLang(CATEGORIES[session.agency].agency, lang)
+        : t("role_agency"),
   };
 
+  // A service works only with its own queue: analytics is for the hokimiyat.
   const navItems = [
     { href: "/admin/queue", label: t("queue") },
     { href: "/admin/map", label: t("map") },
-    { href: "/admin/analytics", label: t("analytics") },
+    ...(session.role === "agency" ? [] : [{ href: "/admin/analytics", label: t("analytics") }]),
   ];
 
   const isPg = storage.mode === "postgres+json";

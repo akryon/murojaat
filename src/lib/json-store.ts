@@ -19,6 +19,7 @@ import {
   type SeedOutbox,
   type SeedReport,
 } from "./seed";
+import { DEMO_PURGED_NOTE, isDemoSeedEnabled } from "./demo";
 
 export type StoredIssue = SeedIssue;
 export type StoredReport = SeedReport;
@@ -63,8 +64,11 @@ export function getMirrorFilePath(): string {
   return path.join(getStorageDir(), "murojaat-mirror.json");
 }
 
-function emptyStateFromDemo(nowMs = Date.now()): MirrorState {
-  const ds = buildDemoDataset(nowMs);
+function emptyStateFromDemo(nowMs = Date.now(), withDemo = isDemoSeedEnabled()): MirrorState {
+  // Without SEED_DEMO=true the store starts empty: only real complaints are shown.
+  const ds = withDemo
+    ? buildDemoDataset(nowMs)
+    : { issues: [] as StoredIssue[], reports: [] as StoredReport[], events: [] as StoredEvent[], outbox: [] as StoredOutbox[] };
   return {
     version: 1,
     updatedAt: new Date(nowMs).toISOString(),
@@ -139,7 +143,8 @@ export function readMirror(autoSeed = true): MirrorState {
           aiUsage: parsed.aiUsage && typeof parsed.aiUsage === "object" ? parsed.aiUsage : {},
           digestCache: parsed.digestCache && typeof parsed.digestCache === "object" ? parsed.digestCache : {},
         };
-        if (state.issues.length > 0 || !autoSeed) return state;
+        if (!isDemoSeedEnabled() && purgeDemoState(state)) atomicWriteJson(filePath, state);
+        if (state.issues.length > 0 || !autoSeed || !isDemoSeedEnabled()) return state;
       }
     } catch (err) {
       console.error("[json-store] failed to parse mirror, regenerating:", err);
@@ -152,13 +157,57 @@ export function readMirror(autoSeed = true): MirrorState {
   return seeded;
 }
 
+// Same rule as the Postgres purge: drop demo data, keep real complaints (a demo
+// issue that also has real reports stays, flagged for review). Returns true if anything changed.
+function purgeDemoState(state: MirrorState): boolean {
+  if (!state.issues.some((i) => i.is_demo)) return false;
+  const realByIssue = new Map<number, StoredReport[]>();
+  for (const r of state.reports) {
+    if (!r.is_demo) realByIssue.set(r.issue_id, [...(realByIssue.get(r.issue_id) ?? []), r]);
+  }
+  const keep = new Set<number>();
+  for (const i of state.issues) {
+    if (!i.is_demo) keep.add(i.id);
+    else if (realByIssue.has(i.id)) {
+      const real = realByIssue.get(i.id)!;
+      const firstReal = Math.min(...real.map((r) => new Date(r.created_at).getTime()));
+      i.is_demo = false;
+      i.needs_review = true;
+      i.supporters = 0;
+      // Its demo history (hand-over, work, closing) was fake: back to the hokimiyat's queue.
+      i.status = "new";
+      i.resolved_at = null;
+      i.after_photo = null;
+      i.escalated_at = null;
+      i.report_count = real.length;
+      i.updated_at = new Date().toISOString();
+      state.events = state.events.filter((e) => e.issue_id !== i.id || new Date(e.created_at).getTime() >= firstReal);
+      state.events.push({
+        id: state.nextIds.event++,
+        issue_id: i.id,
+        status: null,
+        note: DEMO_PURGED_NOTE,
+        actor: "system",
+        created_at: new Date().toISOString(),
+      } as StoredEvent);
+      keep.add(i.id);
+    }
+  }
+  state.issues = state.issues.filter((i) => keep.has(i.id));
+  state.reports = state.reports.filter((r) => keep.has(r.issue_id) && !(r.is_demo && realByIssue.has(r.issue_id)));
+  state.events = state.events.filter((e) => keep.has(e.issue_id));
+  state.outbox = state.outbox.filter((o) => keep.has(o.issue_id));
+  state.digestCache = {};
+  return true;
+}
+
 export function writeMirror(state: MirrorState): void {
   state.updatedAt = new Date().toISOString();
   atomicWriteJson(getMirrorFilePath(), state);
 }
 
 export function resetMirrorDemo(nowMs = Date.now()): MirrorState {
-  const fresh = emptyStateFromDemo(nowMs);
+  const fresh = emptyStateFromDemo(nowMs, true);
   writeMirror(fresh);
   return fresh;
 }

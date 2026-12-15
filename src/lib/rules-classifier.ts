@@ -305,6 +305,8 @@ export function analyzeByRules(text: string, place?: string | null): Analysis {
 
 export function findDuplicateByRules(category: Category, candidates: Candidate[]): number | null {
   if (candidates.length === 0) return null;
+  // Without a model, "other" is too broad to merge on distance alone.
+  if (category === "other") return null;
   const same = candidates.filter((c) => c.category === category && c.distance_m < 250);
   if (same.length === 0) return null;
   same.sort((a, b) => a.distance_m - b.distance_m);

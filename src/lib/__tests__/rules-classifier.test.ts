@@ -128,3 +128,12 @@ describe("rules-classifier: priority triggers and confidence", () => {
     expect(none).toBeNull();
   });
 });
+
+describe("rules-classifier: duplicates only within one category", () => {
+  it("never merges an 'other' complaint on distance alone", () => {
+    expect(findDuplicateByRules("other", [{ id: 1, category: "other", title_ru: "", summary: "", distance_m: 20 }])).toBeNull();
+  });
+  it("does not merge a complaint into a nearby issue of another category", () => {
+    expect(findDuplicateByRules("electricity", [{ id: 2, category: "waste", title_ru: "", summary: "", distance_m: 20 }])).toBeNull();
+  });
+});

@@ -1,4 +1,6 @@
 import Link from "next/link";
+import { redirect } from "next/navigation";
+import { getSession } from "@/lib/auth";
 import { ArrowDownRight, ArrowUpRight, Minus, Send } from "lucide-react";
 import { getLang } from "@/lib/lang";
 import { ta } from "@/lib/i18n-admin";
@@ -29,6 +31,7 @@ function outboxSummary(entry: OutboxEntry): string {
 }
 
 export default async function Analytics() {
+  if ((await getSession())?.role === "agency") redirect("/admin/queue");
   const lang = await getLang();
   const t = ta(lang);
   const [volume, cats, districts, agencies, outbox] = await Promise.all([

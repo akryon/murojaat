@@ -450,6 +450,11 @@ export async function createReport(input: {
     candidates = jsonFindNearbyOpenCandidates(input.lat, input.lng, 600);
   }
 
+  // Only a problem of the same category can be a duplicate: a complaint about the
+  // internet or buses must never merge into a nearby garbage issue. "Other" is too
+  // broad to merge on location alone, so the model decides only among same-category ones.
+  candidates = candidates.filter((c) => c.category === analysis.category);
+
   const dupId =
     candidates.length > 0
       ? await findDuplicate(input.text, analysis, candidates, { overDailyLimit })
@@ -958,7 +963,11 @@ export type IssueFilter = {
   q?: string;
   needs_review?: boolean | string;
   channel?: string;
+  /** A service's queue: only its category, only problems handed over to it. */
+  agency?: Category;
 };
+
+const AGENCY_QUEUE_STATUSES: Status[] = ["assigned", "in_progress", "resolved"];
 
 export async function listIssues(f: IssueFilter = {}): Promise<Issue[]> {
   await escalateOverdue();
@@ -971,6 +980,7 @@ export async function listIssues(f: IssueFilter = {}): Promise<Issue[]> {
     if (client) {
       try {
         const conds = [client`true`];
+        if (f.agency) conds.push(client`i.category = ${f.agency} and i.status in ${client(AGENCY_QUEUE_STATUSES)}`);
         if (f.status === "open") conds.push(client`i.status in ${client(OPEN_STATUSES)}`);
         else if (f.status === "overdue") conds.push(client`i.status in ${client(OPEN_STATUSES)} and i.due_at < now()`);
         else if (f.status && f.status !== "all") conds.push(client`i.status = ${f.status}`);
@@ -1030,6 +1040,7 @@ export async function listIssues(f: IssueFilter = {}): Promise<Issue[]> {
     : null;
 
   const filtered = state.issues.filter((i) => {
+    if (f.agency && (i.category !== f.agency || !AGENCY_QUEUE_STATUSES.includes(i.status))) return false;
     if (f.status === "open" && !OPEN_STATUSES.includes(i.status)) return false;
     else if (f.status === "overdue" && !(OPEN_STATUSES.includes(i.status) && new Date(i.due_at).getTime() < nowMs))
       return false;

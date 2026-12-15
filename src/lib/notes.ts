@@ -11,10 +11,11 @@ export function noteText(note: string | null, lang: Lang): string | null {
     [/^ИИ определил категорию и исполнителя(?:\.\s*(.+))?/, (m) =>
       m[1] ? "SI toifa va masʼul idorani aniqladi." : "SI toifa va masʼul idorani aniqladi",
     ],
-    [/^Передано: (.+)$/, (m) => {
+    [/^Передано: (.+?)(?: — ([\s\S]*))?$/, (m) => {
       const c = Object.values(CATEGORIES).find((x) => x.agency.ru === m[1]);
-      return `Masʼulga yuborildi: ${c ? c.agency.uz : m[1]}`;
+      return `Masʼulga yuborildi: ${c ? c.agency.uz : m[1]}${m[2] ? ` — ${m[2]}` : ""}`;
     }],
+    [/^Служба вернула проблему в хокимият(?:: ([\s\S]*))?/, (m) => `Idora muammoni hokimlikka qaytardi${m[1] ? `: ${m[1]}` : ""}`],
     [/^Бригада выехала на место/, () => "Brigada joyga chiqdi"],
     [/^Работы выполнены/, () => "Ishlar bajarildi, foto-hisobot ilova qilindi"],
     [/^Не относится к компетенции/, () => "Idora vakolatiga kirmaydi, arizachiga yoʻnaltirildi"],

@@ -1,6 +1,6 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { cookies } from "next/headers";
-import type { Role } from "./domain";
+import { CATEGORY_IDS, type Category, type Role } from "./domain";
 
 const COOKIE = "murojaat_session";
 const SESSION_TTL_SEC = 60 * 60 * 24 * 7; // 7 days
@@ -9,12 +9,15 @@ export type Session = {
   role: Role;
   username: string;
   exp: number;
+  /** Set only for role "agency": the service this login belongs to. */
+  agency?: Category;
 };
 
 export type DemoCredential = {
   role: Role;
   username: string;
   password: string;
+  agency?: Category;
 };
 
 function getSecret(): string {
@@ -41,6 +44,13 @@ function getAccounts(): DemoCredential[] {
       username: "admin",
       password: process.env.ADMIN_PASSWORD?.trim() || "murojaat-2026",
     },
+    // One login per service: it sees and works only on problems handed to it.
+    ...CATEGORY_IDS.map((c) => ({
+      role: "agency" as const,
+      username: c,
+      password: process.env.AGENCY_PASSWORD?.trim() || `${c}-2026`,
+      agency: c,
+    })),
   ];
 }
 
@@ -71,14 +81,23 @@ export function verifySessionToken(token: string | undefined | null): Session | 
   try {
     const parsed = JSON.parse(Buffer.from(payload, "base64url").toString("utf8")) as Partial<Session>;
     if (
-      (parsed.role !== "dispatcher" && parsed.role !== "leader" && parsed.role !== "admin") ||
+      (parsed.role !== "dispatcher" &&
+        parsed.role !== "leader" &&
+        parsed.role !== "admin" &&
+        parsed.role !== "agency") ||
       typeof parsed.username !== "string" ||
       typeof parsed.exp !== "number"
     ) {
       return null;
     }
+    if (parsed.role === "agency" && !(parsed.agency && CATEGORY_IDS.includes(parsed.agency))) return null;
     if (parsed.exp <= Math.floor(Date.now() / 1000)) return null;
-    return { role: parsed.role, username: parsed.username, exp: parsed.exp };
+    return {
+      role: parsed.role,
+      username: parsed.username,
+      exp: parsed.exp,
+      ...(parsed.role === "agency" ? { agency: parsed.agency } : {}),
+    };
   } catch {
     return null;
   }
@@ -118,6 +137,7 @@ export async function loginWithCredentials(username: string, password: string): 
     role: account.role,
     username: account.username,
     exp: Math.floor(Date.now() / 1000) + SESSION_TTL_SEC,
+    ...(account.agency ? { agency: account.agency } : {}),
   };
   (await cookies()).set(COOKIE, signSession(session), {
     httpOnly: true,

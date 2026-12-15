@@ -1,12 +1,30 @@
 "use client";
 
 import { useActionState, useRef, useState } from "react";
-import { ArrowRight, Headset, KeyRound, Landmark, Loader2, ShieldCheck } from "lucide-react";
-import type { Role } from "@/lib/domain";
+import {
+  ArrowRight,
+  Building2,
+  Construction,
+  Droplets,
+  Flame,
+  Headset,
+  KeyRound,
+  Lamp,
+  Landmark,
+  Loader2,
+  ShieldCheck,
+  Thermometer,
+  Trash2,
+  Users,
+  Wrench,
+  Zap,
+} from "lucide-react";
+import type { Category, Role } from "@/lib/domain";
 import { doLogin } from "../actions";
 
 export type DemoRoleCard = {
   role: Role;
+  agency?: Category;
   username: string;
   password: string;
   title: string;
@@ -27,18 +45,34 @@ type Labels = {
   demo_lead: string;
   demo_autofill: string;
   demo_enter: string;
+  demo_services: string;
+  demo_services_d: string;
 };
 
 const ROLE_ICON: Record<Role, typeof Headset> = {
-  dispatcher: Headset,
-  leader: Landmark,
+  dispatcher: Landmark,
+  leader: Headset,
   admin: ShieldCheck,
+  agency: Wrench,
+};
+
+const AGENCY_ICON: Record<Category, typeof Headset> = {
+  electricity: Zap,
+  water: Droplets,
+  heating: Thermometer,
+  gas: Flame,
+  roads: Construction,
+  waste: Trash2,
+  lighting: Lamp,
+  housing: Building2,
+  other: Users,
 };
 
 const ROLE_BADGE: Record<Role, string> = {
   dispatcher: "bg-accent-soft text-accent",
   leader: "bg-amber-soft text-amber",
   admin: "bg-surface-2 text-ink border border-line",
+  agency: "bg-accent-soft text-accent",
 };
 
 export function LoginForm({
@@ -51,13 +85,15 @@ export function LoginForm({
   const [state, action, pending] = useActionState(doLogin, null);
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
-  const [filledRole, setFilledRole] = useState<Role | null>(null);
+  const [filledRole, setFilledRole] = useState<string | null>(null);
+  const staff = demoRoles.filter((c) => c.role !== "agency");
+  const agencies = demoRoles.filter((c) => c.role === "agency");
   const submitRef = useRef<HTMLButtonElement>(null);
 
   function autofill(cred: DemoRoleCard) {
     setUsername(cred.username);
     setPassword(cred.password);
-    setFilledRole(cred.role);
+    setFilledRole(cred.username);
     submitRef.current?.focus();
   }
 
@@ -154,12 +190,12 @@ export function LoginForm({
           <p className="mt-1.5 text-[13.5px] leading-relaxed text-ink-2">{labels.demo_lead}</p>
 
           <div className="mt-4 space-y-2.5">
-            {demoRoles.map((cred) => {
+            {staff.map((cred) => {
               const Icon = ROLE_ICON[cred.role];
-              const isSelected = filledRole === cred.role;
+              const isSelected = filledRole === cred.username;
               return (
                 <div
-                  key={cred.role}
+                  key={cred.username}
                   className={`rounded-xl border p-3.5 transition-colors ${
                     isSelected
                       ? "border-accent bg-accent-soft/40"
@@ -176,18 +212,9 @@ export function LoginForm({
                       <div className="min-w-0">
                         <div className="text-[14px] font-semibold text-ink">{cred.title}</div>
                         <p className="mt-0.5 text-[12.5px] leading-snug text-ink-2">{cred.desc}</p>
-                        <div className="mt-2 flex flex-wrap items-center gap-1.5 font-mono text-[11.5px]">
-                          <span className="rounded border border-line bg-surface px-1.5 py-0.5 text-ink">
-                            {cred.username}
-                          </span>
-                          <span className="text-muted">/</span>
-                          <span className="rounded border border-line bg-surface px-1.5 py-0.5 text-ink-2">
-                            {cred.password}
-                          </span>
-                        </div>
+                        <Creds cred={cred} />
                       </div>
                     </div>
-
                     <div className="flex shrink-0 flex-col gap-1.5 sm:flex-row">
                       <button
                         type="button"
@@ -214,8 +241,64 @@ export function LoginForm({
               );
             })}
           </div>
+
+          {agencies.length > 0 && (
+            <>
+              <h3 className="mt-6 text-[14.5px] font-semibold text-ink">{labels.demo_services}</h3>
+              <p className="mt-1 text-[12.5px] leading-snug text-ink-2">{labels.demo_services_d}</p>
+              <div className="mt-3 grid gap-2 sm:grid-cols-2">
+                {agencies.map((cred) => {
+                  const Icon = cred.agency ? AGENCY_ICON[cred.agency] : Wrench;
+                  const isSelected = filledRole === cred.username;
+                  return (
+                    <form
+                      key={cred.username}
+                      action={action}
+                      className={`rounded-xl border p-3 transition-colors ${
+                        isSelected
+                          ? "border-accent bg-accent-soft/40"
+                          : "border-line bg-surface-2/60 hover:border-accent"
+                      }`}
+                    >
+                      <input type="hidden" name="username" value={cred.username} />
+                      <input type="hidden" name="password" value={cred.password} />
+                      <button
+                        type="submit"
+                        disabled={pending}
+                        className="flex w-full items-start gap-2.5 text-left disabled:opacity-65"
+                      >
+                        <span className="mt-0.5 grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-accent-soft text-accent">
+                          <Icon className="h-4 w-4" />
+                        </span>
+                        <span className="min-w-0">
+                          <span className="block text-[13.5px] font-semibold leading-tight text-ink">
+                            {cred.title}
+                          </span>
+                          <span className="mt-0.5 block text-[12px] leading-snug text-ink-2">{cred.desc}</span>
+                          <span className="mt-1.5 block font-mono text-[11px] text-muted">
+                            {cred.username} / {cred.password}
+                          </span>
+                        </span>
+                      </button>
+                    </form>
+                  );
+                })}
+              </div>
+            </>
+          )}
         </section>
       )}
     </div>
   );
 }
+
+function Creds({ cred }: { cred: DemoRoleCard }) {
+  return (
+    <div className="mt-2 flex flex-wrap items-center gap-1.5 font-mono text-[11.5px]">
+      <span className="rounded border border-line bg-surface px-1.5 py-0.5 text-ink">{cred.username}</span>
+      <span className="text-muted">/</span>
+      <span className="rounded border border-line bg-surface px-1.5 py-0.5 text-ink-2">{cred.password}</span>
+    </div>
+  );
+}
+

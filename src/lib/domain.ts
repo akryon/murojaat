@@ -220,11 +220,13 @@ export type Status = keyof typeof STATUSES;
 export const STATUS_FLOW: Status[] = ["new", "assigned", "in_progress", "resolved"];
 export const OPEN_STATUSES: Status[] = ["new", "assigned", "in_progress"];
 
+// "new" from assigned/in_progress = an agency returns the problem to the hokimiyat;
+// resolved -> assigned = the hokimiyat sends it back to the agency.
 export const ALLOWED_TRANSITIONS: Record<Status, Status[]> = {
   new: ["assigned", "in_progress", "rejected"],
-  assigned: ["in_progress", "resolved", "rejected"],
-  in_progress: ["resolved", "rejected"],
-  resolved: ["in_progress"],
+  assigned: ["in_progress", "resolved", "rejected", "new"],
+  in_progress: ["resolved", "rejected", "new"],
+  resolved: ["in_progress", "assigned"],
   rejected: ["new"],
 };
 
@@ -242,7 +244,7 @@ export const PRIORITIES: Record<Priority, L> = {
 export const CHANNELS = ["web", "telegram", "voice"] as const;
 export type Channel = (typeof CHANNELS)[number];
 
-export const ROLES = ["dispatcher", "leader", "admin"] as const;
+export const ROLES = ["dispatcher", "leader", "admin", "agency"] as const;
 export type Role = (typeof ROLES)[number];
 
 export function districtName(id: string, lang: Lang): string {

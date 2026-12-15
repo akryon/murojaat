@@ -1,4 +1,4 @@
-import { Bot, User, Building2, Cog } from "lucide-react";
+import { Bot, User, Building2, Cog, Landmark, Wrench } from "lucide-react";
 import type { Event } from "@/lib/queries";
 import { STATUSES, pickLang, type Lang } from "@/lib/domain";
 import { fmtDate } from "@/lib/i18n";
@@ -9,6 +9,8 @@ const ACTOR = {
   operator: { icon: Building2, cls: "bg-surface-2 text-ink-2 border border-line" },
   citizen: { icon: User, cls: "bg-amber-soft text-amber" },
   system: { icon: Cog, cls: "bg-surface-2 text-muted border border-line" },
+  dispatcher: { icon: Landmark, cls: "bg-ink text-surface" },
+  agency: { icon: Wrench, cls: "bg-amber-soft text-amber" },
 } as const;
 
 export function Timeline({ events, lang }: { events: Event[]; lang: Lang }) {
