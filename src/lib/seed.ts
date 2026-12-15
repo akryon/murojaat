@@ -1,9 +1,92 @@
 import type postgres from "postgres";
-import { CATEGORIES, FERGANA_DISTRICTS as DISTRICTS, slaHours, type Category, type Priority, type Status } from "./domain";
+import {
+  CATEGORIES,
+  FERGANA_DISTRICTS,
+  slaHours,
+  type Category,
+  type Channel,
+  type Lang,
+  type Priority,
+  type Status,
+} from "./domain";
 
 // Demo dataset. Everything inserted here is flagged is_demo = true and the UI
-// labels it as demo data. It exists so the dashboard and the map can be
-// evaluated; it is not real statistics and must never be presented as such.
+// labels it as demo data. Strictly uses FERGANA_DISTRICTS (the pilot region).
+
+export type SeedIssue = {
+  id: number;
+  category: Category;
+  district: string;
+  lat: number;
+  lng: number;
+  title_uz: string;
+  title_ru: string;
+  summary: string;
+  priority: Priority;
+  status: Status;
+  report_count: number;
+  created_at: string;
+  updated_at: string;
+  due_at: string;
+  resolved_at: string | null;
+  is_demo: boolean;
+  supporters: number;
+  after_photo: string | null;
+  after_media_id: string | null;
+  escalated_at: string | null;
+  needs_review: boolean;
+  ai_model: string | null;
+  channel: Channel;
+};
+
+export type SeedReport = {
+  id: number;
+  code: string;
+  issue_id: number;
+  text: string;
+  lang: Lang;
+  photo: string | null;
+  media_id: string | null;
+  lat: number;
+  lng: number;
+  address: string | null;
+  contact: string | null;
+  ai_source: string;
+  ai_model: string | null;
+  ai_confidence: number | null;
+  channel: Channel;
+  rating: number | null;
+  rating_comment: string | null;
+  created_at: string;
+  is_demo: boolean;
+};
+
+export type SeedEvent = {
+  id: number;
+  issue_id: number;
+  status: Status | null;
+  note: string | null;
+  actor: string;
+  created_at: string;
+};
+
+export type SeedOutbox = {
+  id: number;
+  issue_id: number;
+  channel: string;
+  status: string;
+  payload: Record<string, unknown>;
+  error: string | null;
+  created_at: string;
+  sent_at: string | null;
+};
+
+export type DemoDataset = {
+  issues: SeedIssue[];
+  reports: SeedReport[];
+  events: SeedEvent[];
+  outbox: SeedOutbox[];
+};
 
 type Tpl = { uz: string; ru: string; texts: { lang: "uz" | "ru"; text: string }[]; priority?: Priority };
 
@@ -59,7 +142,7 @@ const T: Record<Category, Tpl[]> = {
       ],
     },
     {
-      uz: "Jo'mrakdan loyqa suv kelyapti",
+      uz: "Joʻmrakdan loyqa suv kelyapti",
       ru: "Из крана идёт мутная вода",
       texts: [
         { lang: "ru", text: "Из крана течёт жёлтая мутная вода с запахом, пить невозможно." },
@@ -201,14 +284,26 @@ const T: Record<Category, Tpl[]> = {
     {
       uz: "Bolalar maydonchasi buzilgan",
       ru: "Сломана детская площадка",
-      texts: [{ lang: "uz", text: "Arg'imchoq siniq, temirlari chiqib turibdi, bolalar jarohat olishi mumkin." }],
+      texts: [{ lang: "uz", text: "Argʻimchoq siniq, temirlari chiqib turibdi, bolalar jarohat olishi mumkin." }],
     },
   ],
 };
 
 const STREETS = [
-  "Alisher Navoiy", "Mustaqillik", "Al-Fargʻoniy", "Marg'ilon", "Qoʻqon", "Mashrab", "Furqat",
-  "Bogʻishamol", "Muqimiy", "Bunyodkor", "Yangi hayot", "Ipak yoʻli", "Turkiston", "Navroʻz",
+  "Alisher Navoiy",
+  "Mustaqillik",
+  "Al-Fargʻoniy",
+  "Margʻilon",
+  "Qoʻqon",
+  "Mashrab",
+  "Furqat",
+  "Bogʻishamol",
+  "Muqimiy",
+  "Bunyodkor",
+  "Yangi hayot",
+  "Ipak yoʻli",
+  "Turkiston",
+  "Navroʻz",
 ];
 
 function rng(seed: number) {
@@ -227,109 +322,336 @@ const RATING_COMMENTS = [
   "Normal.",
 ];
 
-export async function seedDemo(tx: postgres.TransactionSql) {
+export function buildDemoDataset(nowMs: number = Date.now()): DemoDataset {
   const r = rng(20261127);
-  const pick = <T,>(a: readonly T[]) => a[Math.floor(r() * a.length)];
-  const now = Date.now();
-  const H = 3600_000;
+  const pick = <TItem,>(a: readonly TItem[]) => a[Math.floor(r() * a.length)];
+  const H = 3_600_000;
 
-  // Category weights loosely mirror what people complain about most.
   const weighted: Category[] = [
-    ...Array(9).fill("waste"), ...Array(9).fill("roads"), ...Array(7).fill("water"),
-    ...Array(6).fill("electricity"), ...Array(6).fill("heating"), ...Array(5).fill("lighting"),
-    ...Array(5).fill("housing"), ...Array(3).fill("gas"), ...Array(3).fill("other"),
+    ...Array(9).fill("waste"),
+    ...Array(9).fill("roads"),
+    ...Array(7).fill("water"),
+    ...Array(6).fill("electricity"),
+    ...Array(6).fill("heating"),
+    ...Array(5).fill("lighting"),
+    ...Array(5).fill("housing"),
+    ...Array(3).fill("gas"),
+    ...Array(3).fill("other"),
   ];
-  // Some districts get noticeably worse service so the analytics has a story.
   const slowDistricts = new Set(["buvayda", "furqat", "yozyovon", "quvasoy-sh"]);
-  // Most reports come from the cities, where most people live and where the MVP is piloted.
   const districtPool = [
-    ...Array(16).fill("fargona-sh"), ...Array(7).fill("qoqon-sh"), ...Array(6).fill("margilon-sh"),
-    ...Array(3).fill("quvasoy-sh"), ...DISTRICTS.filter((d) => !d.city).flatMap((d) => [d.id, d.id]),
+    ...Array(16).fill("fargona-sh"),
+    ...Array(7).fill("qoqon-sh"),
+    ...Array(6).fill("margilon-sh"),
+    ...Array(3).fill("quvasoy-sh"),
+    ...FERGANA_DISTRICTS.filter((d) => !d.city).flatMap((d) => [d.id, d.id]),
   ] as string[];
 
-  const reportRows: Record<string, unknown>[] = [];
-  const eventRows: Record<string, unknown>[] = [];
+  const issues: SeedIssue[] = [];
+  const reports: SeedReport[] = [];
+  const events: SeedEvent[] = [];
+  const outbox: SeedOutbox[] = [];
+
+  let reportId = 0;
+  let eventId = 0;
+  let outboxId = 0;
   let codeN = 0;
-  const code = () => `MJ-D${String(++codeN).padStart(4, "0")}`;
+  const nextCode = () => `MJ-D${String(++codeN).padStart(4, "0")}`;
+
+  // Target realistic distribution across 80 issues:
+  // ~58% resolved/closed (46 resolved + 2 rejected = 48)
+  // ~30% open on-time (23)
+  // ~12% overdue & escalated (9)
+  // Distribute buckets with deterministic shuffle so indices aren't grouped.
+  const buckets: ("resolved" | "rejected" | "open_ontime" | "open_overdue")[] = [
+    ...Array(46).fill("resolved"),
+    ...Array(2).fill("rejected"),
+    ...Array(23).fill("open_ontime"),
+    ...Array(9).fill("open_overdue"),
+  ];
+  for (let i = buckets.length - 1; i > 0; i--) {
+    const j = Math.floor(r() * (i + 1));
+    [buckets[i], buckets[j]] = [buckets[j], buckets[i]];
+  }
 
   for (let i = 0; i < 80; i++) {
+    const issueId = i + 1;
     const category = pick(weighted);
     const tpl = pick(T[category]);
     const did = pick(districtPool);
-    const district = DISTRICTS.find((d) => d.id === did)!;
+    const district = FERGANA_DISTRICTS.find((d) => d.id === did)!;
     const spread = district.city ? 0.035 : 0.05;
-    const lat = district.lat + (r() - 0.5) * spread;
-    const lng = district.lng + (r() - 0.5) * spread * 1.3;
-    let ageH = Math.floor(r() * 24 * 40) + 2;
-    let createdAt = now - ageH * H;
-    const reportsN = Math.max(1, Math.floor(r() ** 2.2 * 14)) + (tpl.priority === "urgent" ? 2 : 0);
+    const lat = Number((district.lat + (r() - 0.5) * spread).toFixed(5));
+    const lng = Number((district.lng + (r() - 0.5) * spread * 1.3).toFixed(5));
+    const reportsN = Math.max(1, Math.floor(r() ** 2.2 * 12)) + (tpl.priority === "urgent" ? 2 : 0);
     let priority: Priority = tpl.priority ?? "normal";
     if (priority === "normal" && reportsN >= 6) priority = "high";
-    let due = createdAt + slaHours(category, priority) * H;
+    const slaH = slaHours(category, priority);
     const slow = slowDistricts.has(district.id);
 
-    // Older issues are more likely to be closed; slow districts close less.
-    const closeChance = Math.min(0.92, ageH / (24 * 12)) * (slow ? 0.5 : 1);
+    const bucket = buckets[i];
     let status: Status;
-    const roll = r();
-    if (roll < closeChance) status = r() < 0.06 ? "rejected" : "resolved";
-    else status = pick(["new", "assigned", "in_progress", "in_progress"] as Status[]);
-    if (ageH < 6) status = "new";
-    // Open issues are recent: a few slip past their deadline, most are within it.
-    if (status !== "resolved" && status !== "rejected") {
-      ageH = Math.max(2, Math.round(slaHours(category, priority) * (0.1 + r() * (slow ? 2.4 : 1.4))));
-      createdAt = now - ageH * H;
-      due = createdAt + slaHours(category, priority) * H;
-      if (ageH < 6) status = "new";
+    let createdAt: number;
+    let dueAt: number;
+    let resolvedAt: number | null = null;
+    let updatedAt: number;
+    let escalatedAt: number | null = null;
+
+    if (bucket === "resolved" || bucket === "rejected") {
+      status = bucket;
+      const ageH = Math.floor(r() * 24 * 26) + Math.max(6, Math.round(slaH * 0.6));
+      createdAt = nowMs - ageH * H;
+      dueAt = createdAt + slaH * H;
+      const factor = slow ? 0.9 + r() * 1.1 : 0.25 + r() * 0.72;
+      const spanH = Math.max(2, Math.min(ageH - 1, slaH * factor));
+      resolvedAt = createdAt + spanH * H;
+      updatedAt = resolvedAt;
+    } else if (bucket === "open_ontime") {
+      // Strictly within SLA (due_at > nowMs)
+      const ageH = Math.max(1, Math.min(slaH - 2, slaH * (0.12 + r() * 0.65)));
+      createdAt = nowMs - ageH * H;
+      dueAt = createdAt + slaH * H;
+      status = ageH < 5 ? "new" : pick(["new", "assigned", "in_progress", "in_progress"] as Status[]);
+      updatedAt = createdAt + Math.min(ageH * 0.7, 2 + r() * 12) * H;
+    } else {
+      // Overdue & escalated (due_at < nowMs)
+      const overdueMult = slow ? 1.25 + r() * 1.2 : 1.15 + r() * 0.85;
+      const ageH = Math.max(slaH + 3, Math.round(slaH * overdueMult));
+      createdAt = nowMs - ageH * H;
+      dueAt = createdAt + slaH * H;
+      status = pick(["assigned", "in_progress", "in_progress"] as Status[]);
+      escalatedAt = dueAt;
+      updatedAt = Math.min(nowMs - 30 * 60_000, dueAt + Math.min(6, (nowMs - dueAt) / H) * H);
     }
 
-    const span = Math.max(2, Math.min(ageH - 1, slaHours(category, priority) * (slow ? 2.2 : 0.8) * (0.4 + r())));
-    const resolvedAt = status === "resolved" || status === "rejected" ? createdAt + span * H : null;
-    const updatedAt = resolvedAt ?? createdAt + Math.min(ageH - 1, 4 + r() * 30) * H;
     const street = pick(STREETS);
+    const channelRoll = r();
+    const channel: Channel = channelRoll < 0.74 ? "web" : channelRoll < 0.92 ? "telegram" : "voice";
+    const needsReview =
+      (bucket === "open_ontime" || bucket === "open_overdue") &&
+      (category === "other" || r() < 0.16);
+    const supporters = r() < 0.45 ? Math.floor(r() * 5) : 0;
 
-    const [{ id }] = await tx`
-      insert into issues (category, district, lat, lng, title_uz, title_ru, summary, priority, status,
-        report_count, created_at, updated_at, due_at, resolved_at, is_demo)
-      values (${category}, ${district.id}, ${lat}, ${lng}, ${tpl.uz}, ${tpl.ru},
-        ${`${tpl.ru}. ${district.name.ru}, ул. ${street}. Сообщений: ${reportsN}.`}, ${priority}, ${status},
-        ${reportsN}, ${new Date(createdAt)}, ${new Date(updatedAt)}, ${new Date(due)},
-        ${resolvedAt ? new Date(resolvedAt) : null}, true)
-      returning id`;
+    issues.push({
+      id: issueId,
+      category,
+      district: district.id,
+      lat,
+      lng,
+      title_uz: tpl.uz,
+      title_ru: tpl.ru,
+      summary: `${tpl.ru}. ${district.name.ru}, ул. ${street}. Сообщений: ${reportsN}.`,
+      priority,
+      status,
+      report_count: reportsN,
+      created_at: new Date(createdAt).toISOString(),
+      updated_at: new Date(updatedAt).toISOString(),
+      due_at: new Date(dueAt).toISOString(),
+      resolved_at: resolvedAt ? new Date(resolvedAt).toISOString() : null,
+      is_demo: true,
+      supporters,
+      after_photo: null,
+      after_media_id: null,
+      escalated_at: escalatedAt ? new Date(escalatedAt).toISOString() : null,
+      needs_review: needsReview,
+      ai_model: needsReview ? "rules/local" : "demo/classifier",
+      channel,
+    });
 
     for (let k = 0; k < reportsN; k++) {
       const t = tpl.texts[k % tpl.texts.length];
-      const at = createdAt + (k === 0 ? 0 : r() * Math.max(1, (resolvedAt ?? now) - createdAt));
+      const at = createdAt + (k === 0 ? 0 : r() * Math.max(60_000, (resolvedAt ?? nowMs) - createdAt));
       const rated = status === "resolved" && k === 0 && r() < 0.75;
       const rating = rated ? (slow ? pick([2, 3, 3, 4]) : pick([4, 5, 5, 3])) : null;
-      reportRows.push({
-        code: code(), issue_id: id, text: t.text, lang: t.lang,
-        lat: lat + (r() - 0.5) * 0.002, lng: lng + (r() - 0.5) * 0.002,
-        address: `${district.name.uz}, ${street} koʻchasi`, ai_source: "demo", ai_confidence: 0.75 + r() * 0.24,
-        rating, rating_comment: rating ? pick(RATING_COMMENTS) : null, created_at: new Date(at), is_demo: true,
+      const conf = needsReview ? Number((0.42 + r() * 0.24).toFixed(2)) : Number((0.76 + r() * 0.22).toFixed(2));
+      reports.push({
+        id: ++reportId,
+        code: nextCode(),
+        issue_id: issueId,
+        text: t.text,
+        lang: t.lang,
+        photo: null,
+        media_id: null,
+        lat: Number((lat + (r() - 0.5) * 0.002).toFixed(5)),
+        lng: Number((lng + (r() - 0.5) * 0.002).toFixed(5)),
+        address: `${district.name.uz}, ${street} koʻchasi`,
+        contact: null,
+        ai_source: needsReview ? "rules" : "demo",
+        ai_model: needsReview ? "rules/local" : "demo/classifier",
+        ai_confidence: conf,
+        channel,
+        rating,
+        rating_comment: rating ? pick(RATING_COMMENTS) : null,
+        created_at: new Date(at).toISOString(),
+        is_demo: true,
       });
     }
 
     const agency = CATEGORIES[category].agency.ru;
-    eventRows.push({ issue_id: id, status: "new", note: "Обращение принято, ИИ определил категорию и исполнителя", actor: "ai", created_at: new Date(createdAt) });
-    const steps: Status[] = status === "new" ? [] :
-      status === "assigned" ? ["assigned"] :
-      status === "in_progress" ? ["assigned", "in_progress"] :
-      ["assigned", "in_progress", status];
+    events.push({
+      id: ++eventId,
+      issue_id: issueId,
+      status: "new",
+      note: "Обращение принято, ИИ определил категорию и исполнителя",
+      actor: "ai",
+      created_at: new Date(createdAt).toISOString(),
+    });
+
+    const steps: Status[] =
+      status === "new"
+        ? []
+        : status === "assigned"
+          ? ["assigned"]
+          : status === "in_progress"
+            ? ["assigned", "in_progress"]
+            : ["assigned", "in_progress", status];
+
     for (let s = 0; s < steps.length; s++) {
       const st = steps[s];
       const end = resolvedAt ?? updatedAt;
       const at = createdAt + ((end - createdAt) * (s + 1)) / (steps.length + 0.3);
       const note =
-        st === "assigned" ? `Передано: ${agency}` :
-        st === "in_progress" ? "Бригада выехала на место" :
-        st === "resolved" ? "Работы выполнены, фотоотчёт приложен" :
-        "Не относится к компетенции, перенаправлено заявителю";
-      eventRows.push({ issue_id: id, status: st, note, actor: "operator", created_at: new Date(at) });
+        st === "assigned"
+          ? `Передано: ${agency}`
+          : st === "in_progress"
+            ? "Бригада выехала на место"
+            : st === "resolved"
+              ? "Работы выполнены, фотоотчёт приложен"
+              : "Не относится к компетенции, перенаправлено заявителю";
+      events.push({
+        id: ++eventId,
+        issue_id: issueId,
+        status: st,
+        note,
+        actor: "operator",
+        created_at: new Date(at).toISOString(),
+      });
+    }
+
+    if (escalatedAt) {
+      events.push({
+        id: ++eventId,
+        issue_id: issueId,
+        status: null,
+        note: "Срок сорван — проблема автоматически передана в хокимият области",
+        actor: "system",
+        created_at: new Date(escalatedAt).toISOString(),
+      });
+      outbox.push({
+        id: ++outboxId,
+        issue_id: issueId,
+        channel: "telegram",
+        status: "logged_local",
+        payload: {
+          issue_id: issueId,
+          district: district.id,
+          category,
+          priority,
+          title_ru: tpl.ru,
+          report_count: reportsN,
+          due_at: new Date(dueAt).toISOString(),
+        },
+        error: null,
+        created_at: new Date(escalatedAt).toISOString(),
+        sent_at: null,
+      });
     }
   }
-  // Bulk inserts keep the first-run seed fast even when the database is far away.
-  for (let i = 0; i < reportRows.length; i += 200) await tx`insert into reports ${tx(reportRows.slice(i, i + 200) as never)}`;
-  for (let i = 0; i < eventRows.length; i += 200) await tx`insert into events ${tx(eventRows.slice(i, i + 200) as never)}`;
 
+  return { issues, reports, events, outbox };
+}
+
+export async function seedDemo(tx: postgres.TransactionSql, nowMs: number = Date.now()) {
+  const ds = buildDemoDataset(nowMs);
+
+  const issueRows = ds.issues.map((x) => ({
+    id: x.id,
+    category: x.category,
+    district: x.district,
+    lat: x.lat,
+    lng: x.lng,
+    title_uz: x.title_uz,
+    title_ru: x.title_ru,
+    summary: x.summary,
+    priority: x.priority,
+    status: x.status,
+    report_count: x.report_count,
+    created_at: new Date(x.created_at),
+    updated_at: new Date(x.updated_at),
+    due_at: new Date(x.due_at),
+    resolved_at: x.resolved_at ? new Date(x.resolved_at) : null,
+    is_demo: x.is_demo,
+    supporters: x.supporters,
+    after_photo: x.after_photo,
+    after_media_id: x.after_media_id,
+    escalated_at: x.escalated_at ? new Date(x.escalated_at) : null,
+    needs_review: x.needs_review,
+    ai_model: x.ai_model,
+    channel: x.channel,
+  }));
+
+  for (let i = 0; i < issueRows.length; i += 50) {
+    await tx`insert into issues ${tx(issueRows.slice(i, i + 50) as never)}`;
+  }
+
+  const reportRows = ds.reports.map((x) => ({
+    id: x.id,
+    code: x.code,
+    issue_id: x.issue_id,
+    text: x.text,
+    lang: x.lang,
+    photo: x.photo,
+    media_id: x.media_id,
+    lat: x.lat,
+    lng: x.lng,
+    address: x.address,
+    contact: x.contact,
+    ai_source: x.ai_source,
+    ai_model: x.ai_model,
+    ai_confidence: x.ai_confidence,
+    channel: x.channel,
+    rating: x.rating,
+    rating_comment: x.rating_comment,
+    created_at: new Date(x.created_at),
+    is_demo: x.is_demo,
+  }));
+
+  for (let i = 0; i < reportRows.length; i += 150) {
+    await tx`insert into reports ${tx(reportRows.slice(i, i + 150) as never)}`;
+  }
+
+  const eventRows = ds.events.map((x) => ({
+    id: x.id,
+    issue_id: x.issue_id,
+    status: x.status,
+    note: x.note,
+    actor: x.actor,
+    created_at: new Date(x.created_at),
+  }));
+
+  for (let i = 0; i < eventRows.length; i += 150) {
+    await tx`insert into events ${tx(eventRows.slice(i, i + 150) as never)}`;
+  }
+
+  if (ds.outbox.length > 0) {
+    const outboxRows = ds.outbox.map((x) => ({
+      id: x.id,
+      issue_id: x.issue_id,
+      channel: x.channel,
+      status: x.status,
+      payload: tx.json(x.payload as never),
+      error: x.error,
+      created_at: new Date(x.created_at),
+      sent_at: x.sent_at ? new Date(x.sent_at) : null,
+    }));
+    await tx`insert into escalation_outbox ${tx(outboxRows as never)}`;
+  }
+
+  // Sync Postgres serial sequences to max id so subsequent inserts never collide.
+  await tx`select setval(pg_get_serial_sequence('issues', 'id'), coalesce((select max(id) from issues), 1))`;
+  await tx`select setval(pg_get_serial_sequence('reports', 'id'), coalesce((select max(id) from reports), 1))`;
+  await tx`select setval(pg_get_serial_sequence('events', 'id'), coalesce((select max(id) from events), 1))`;
+  await tx`select setval(pg_get_serial_sequence('escalation_outbox', 'id'), coalesce((select max(id) from escalation_outbox), 1))`;
+
+  return ds;
 }

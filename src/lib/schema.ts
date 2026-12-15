@@ -49,9 +49,55 @@ create table if not exists events (
 alter table issues add column if not exists supporters int not null default 0;
 alter table issues add column if not exists after_photo text;
 alter table issues add column if not exists escalated_at timestamptz;
+alter table issues add column if not exists needs_review boolean not null default false;
+alter table issues add column if not exists ai_model text;
+alter table issues add column if not exists channel text not null default 'web';
+alter table issues add column if not exists after_media_id text;
+
+alter table reports add column if not exists channel text not null default 'web';
+alter table reports add column if not exists media_id text;
+alter table reports add column if not exists ai_model text;
+
+create table if not exists media (
+  id text primary key,
+  mime text not null,
+  size_bytes int not null,
+  data_base64 text not null,
+  created_at timestamptz not null default now()
+);
+
+create table if not exists escalation_outbox (
+  id serial primary key,
+  issue_id int not null references issues(id) on delete cascade,
+  channel text not null default 'telegram',
+  status text not null,
+  payload jsonb not null default '{}'::jsonb,
+  error text,
+  created_at timestamptz not null default now(),
+  sent_at timestamptz
+);
+
+create table if not exists ai_usage (
+  day text primary key,
+  count int not null default 0,
+  updated_at timestamptz not null default now()
+);
+
+create table if not exists digest_cache (
+  lang text primary key,
+  lines jsonb not null,
+  source text not null,
+  model text not null default 'rules/local',
+  generated_at timestamptz not null default now()
+);
 
 create index if not exists issues_status_idx on issues(status);
 create index if not exists issues_category_idx on issues(category);
+create index if not exists issues_district_idx on issues(district);
+create index if not exists issues_needs_review_idx on issues(needs_review);
+create index if not exists issues_due_at_idx on issues(due_at);
 create index if not exists reports_issue_idx on reports(issue_id);
 create index if not exists events_issue_idx on events(issue_id);
+create index if not exists escalation_outbox_issue_idx on escalation_outbox(issue_id);
+create index if not exists escalation_outbox_created_idx on escalation_outbox(created_at desc);
 `;
