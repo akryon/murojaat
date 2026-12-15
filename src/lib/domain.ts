@@ -4,7 +4,8 @@
 export type Lang = "uz" | "ru";
 export type L = Record<Lang, string>;
 
-export const DISTRICTS = [
+// Fergana region: the pilot, broken down to cities and districts.
+export const FERGANA_DISTRICTS = [
   { id: "fargona-sh", name: { uz: "Fargʻona shahri", ru: "г. Фергана" }, lat: 40.386, lng: 71.786, city: true },
   { id: "margilon-sh", name: { uz: "Margʻilon shahri", ru: "г. Маргилан" }, lat: 40.471, lng: 71.724, city: true },
   { id: "qoqon-sh", name: { uz: "Qoʻqon shahri", ru: "г. Коканд" }, lat: 40.528, lng: 70.943, city: true },
@@ -26,7 +27,62 @@ export const DISTRICTS = [
   { id: "yozyovon", name: { uz: "Yozyovon tumani", ru: "Язъяванский р-н" }, lat: 40.66, lng: 71.68, city: false },
 ] as const;
 
+// The rest of Uzbekistan, one entry per region (Tashkent city on its own).
+export const REGIONS = [
+  { id: "toshkent-sh", name: { uz: "Toshkent shahri", ru: "г. Ташкент" }, lat: 41.311, lng: 69.279, city: true },
+  { id: "toshkent-v", name: { uz: "Toshkent viloyati", ru: "Ташкентская обл." }, lat: 41.04, lng: 69.36, city: false },
+  { id: "andijon", name: { uz: "Andijon viloyati", ru: "Андижанская обл." }, lat: 40.783, lng: 72.344, city: false },
+  { id: "namangan", name: { uz: "Namangan viloyati", ru: "Наманганская обл." }, lat: 40.998, lng: 71.672, city: false },
+  { id: "sirdaryo", name: { uz: "Sirdaryo viloyati", ru: "Сырдарьинская обл." }, lat: 40.49, lng: 68.78, city: false },
+  { id: "jizzax", name: { uz: "Jizzax viloyati", ru: "Джизакская обл." }, lat: 40.116, lng: 67.842, city: false },
+  { id: "samarqand", name: { uz: "Samarqand viloyati", ru: "Самаркандская обл." }, lat: 39.654, lng: 66.96, city: false },
+  { id: "qashqadaryo", name: { uz: "Qashqadaryo viloyati", ru: "Кашкадарьинская обл." }, lat: 38.86, lng: 65.79, city: false },
+  { id: "surxondaryo", name: { uz: "Surxondaryo viloyati", ru: "Сурхандарьинская обл." }, lat: 37.224, lng: 67.278, city: false },
+  { id: "buxoro", name: { uz: "Buxoro viloyati", ru: "Бухарская обл." }, lat: 39.768, lng: 64.421, city: false },
+  { id: "navoiy", name: { uz: "Navoiy viloyati", ru: "Навоийская обл." }, lat: 40.1, lng: 65.37, city: false },
+  { id: "xorazm", name: { uz: "Xorazm viloyati", ru: "Хорезмская обл." }, lat: 41.55, lng: 60.63, city: false },
+  { id: "qoraqalpogiston", name: { uz: "Qoraqalpogʻiston Respublikasi", ru: "Республика Каракалпакстан" }, lat: 42.46, lng: 59.6, city: false },
+] as const;
+
+export const DISTRICTS = [...FERGANA_DISTRICTS, ...REGIONS] as const;
+
 export type DistrictId = (typeof DISTRICTS)[number]["id"];
+
+// Extra reference points so a click anywhere in a large region lands in the
+// right one (a single centre per region misplaces towns far from the capital).
+const ANCHORS: [DistrictId, number, number][] = [
+  ...DISTRICTS.map((d) => [d.id, d.lat, d.lng] as [DistrictId, number, number]),
+  ["toshkent-sh", 41.35, 69.2], ["toshkent-sh", 41.28, 69.35], ["toshkent-sh", 41.33, 69.33],
+  ["toshkent-v", 41.47, 69.58], ["toshkent-v", 41.02, 70.14], ["toshkent-v", 40.85, 69.6], ["toshkent-v", 41.11, 69.05],
+  ["toshkent-v", 40.22, 69.27], ["toshkent-v", 41.29, 69.68], ["toshkent-v", 41.65, 70.0], ["toshkent-v", 41.56, 69.86],
+  ["andijon", 40.64, 72.24], ["andijon", 40.8, 73.0], ["andijon", 40.71, 72.06], ["andijon", 40.9, 72.6],
+  ["namangan", 41.0, 71.24], ["namangan", 40.87, 71.11], ["namangan", 41.08, 71.92], ["namangan", 41.07, 71.82], ["namangan", 41.2, 71.5],
+  ["sirdaryo", 40.27, 68.82], ["sirdaryo", 40.22, 69.13], ["sirdaryo", 40.84, 68.66],
+  ["jizzax", 39.96, 68.4], ["jizzax", 40.52, 68.04], ["jizzax", 40.6, 67.6], ["jizzax", 40.65, 66.9],
+  ["samarqand", 39.9, 66.26], ["samarqand", 39.4, 67.24], ["samarqand", 39.97, 66.49], ["samarqand", 39.76, 67.27], ["samarqand", 39.55, 66.6],
+  ["qashqadaryo", 39.06, 66.83], ["qashqadaryo", 39.12, 66.88], ["qashqadaryo", 38.62, 66.25], ["qashqadaryo", 39.25, 65.15],
+  ["qashqadaryo", 39.04, 65.58], ["qashqadaryo", 38.35, 66.5],
+  ["surxondaryo", 38.27, 67.9], ["surxondaryo", 37.67, 67.0], ["surxondaryo", 38.0, 67.79], ["surxondaryo", 38.2, 67.2],
+  ["buxoro", 40.1, 64.68], ["buxoro", 39.72, 64.55], ["buxoro", 39.5, 63.85], ["buxoro", 40.13, 63.45],
+  ["navoiy", 41.57, 64.2], ["navoiy", 42.15, 63.55], ["navoiy", 40.56, 65.69], ["navoiy", 40.28, 65.15], ["navoiy", 41.2, 65.0],
+  ["xorazm", 41.38, 60.36], ["xorazm", 41.47, 60.78], ["xorazm", 41.84, 60.39], ["xorazm", 41.32, 61.07],
+  ["qoraqalpogiston", 41.69, 60.75], ["qoraqalpogiston", 41.55, 61.0], ["qoraqalpogiston", 43.05, 58.84], ["qoraqalpogiston", 43.77, 59.02],
+  ["qoraqalpogiston", 42.93, 59.77], ["qoraqalpogiston", 42.4, 59.45], ["qoraqalpogiston", 44.0, 57.0], ["qoraqalpogiston", 42.0, 57.5],
+];
+
+// Rough bounding box of Uzbekistan: reports outside it are refused.
+export function inUzbekistan(lat: number, lng: number) {
+  return lat >= 37.1 && lat <= 45.6 && lng >= 55.9 && lng <= 73.2;
+}
+
+export const isFergana = (id: string) => FERGANA_DISTRICTS.some((d) => d.id === id);
+
+// Full place name for the AI and for summaries, e.g. "Кувинский р-н, Ферганская область".
+export function placeLabel(id: string, lang: Lang = "ru") {
+  const name = districtName(id, lang);
+  if (!isFergana(id)) return name;
+  return `${name}, ${lang === "ru" ? "Ферганская область" : "Fargʻona viloyati"}`;
+}
 
 export const CATEGORIES = {
   electricity: {
@@ -105,11 +161,12 @@ export function districtName(id: string, lang: Lang) {
 export function nearestDistrict(lat: number, lng: number): DistrictId {
   let best: DistrictId = DISTRICTS[0].id;
   let bestD = Infinity;
-  for (const d of DISTRICTS) {
-    const dd = (d.lat - lat) ** 2 + (d.lng - lng) ** 2;
+  const k = Math.cos((lat * Math.PI) / 180);
+  for (const [id, alat, alng] of ANCHORS) {
+    const dd = (alat - lat) ** 2 + ((alng - lng) * k) ** 2;
     if (dd < bestD) {
       bestD = dd;
-      best = d.id;
+      best = id;
     }
   }
   return best;

@@ -12,6 +12,7 @@ export function noteText(note: string | null, lang: Lang): string | null {
       const c = Object.values(CATEGORIES).find((x) => x.agency.ru === m[1]);
       return `Masʼulga yuborildi: ${c ? c.agency.uz : m[1]}`;
     }],
+    [/^Служба вернула проблему в хокимият(?:: ([\s\S]*))?/, (m) => `Idora muammoni hokimlikka qaytardi${m[1] ? `: ${m[1]}` : ""}`],
     [/^Бригада выехала на место/, () => "Brigada joyga chiqdi"],
     [/^Работы выполнены/, () => "Ishlar bajarildi, foto-hisobot ilova qilindi"],
     [/^Не относится к компетенции/, () => "Idora vakolatiga kirmaydi, arizachiga yoʻnaltirildi"],

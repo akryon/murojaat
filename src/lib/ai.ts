@@ -1,5 +1,5 @@
 import Anthropic from "@anthropic-ai/sdk";
-import { CATEGORIES, CATEGORY_IDS, DISTRICTS, type Category, type Priority } from "./domain";
+import { CATEGORIES, CATEGORY_IDS, FERGANA_DISTRICTS, REGIONS, type Category, type Priority } from "./domain";
 
 export type Analysis = {
   category: Category;
@@ -27,10 +27,12 @@ const CATEGORY_GUIDE = CATEGORY_IDS.map(
   (c) => `- ${c}: ${CATEGORIES[c].name.ru} / ${CATEGORIES[c].name.uz} → ${CATEGORIES[c].agency.ru}`,
 ).join("\n");
 
-const PLACES = DISTRICTS.map((d) => `${d.name.ru} (${d.name.uz})`).join("; ");
+const PLACES = FERGANA_DISTRICTS.map((d) => `${d.name.ru} (${d.name.uz})`).join("; ");
+const REGION_LIST = REGIONS.map((d) => `${d.name.ru} (${d.name.uz})`).join("; ");
 
-const SYSTEM = `Ты — диспетчер службы обращений граждан Ферганской области.
-Города и районы области: ${PLACES}.
+const SYSTEM = `Ты — диспетчер службы обращений граждан Республики Узбекистан. Пилот идёт в Ферганской области, но обращения принимаются со всей страны.
+Города и районы Ферганской области: ${PLACES}.
+Другие регионы: ${REGION_LIST}.
 Внимание: Кува (Кувинский район, Quva) и Кувасай (город Кувасай, Quvasoy) — разные места примерно в 40 км друг от друга; Фергана (город) и Ферганский район тоже разные.
 Место обращения определено по точке на карте и передаётся тебе отдельно — считай его верным. Не исправляй и не «уточняй» названия мест из текста, не подменяй одно место другим и не пиши, что адрес указан неполно, если район известен по карте.
 Граждане пишут на узбекском (латиница или кириллица), русском или смешанно, часто с ошибками.
@@ -77,7 +79,7 @@ export async function analyzeReport(input: { text: string; photo?: string | null
       }
       content.push({
         type: "text",
-        text: `Обращение гражданина:\n"""${input.text}"""\n${input.place ? `Место по точке на карте: ${input.place}, Ферганская область.\n` : ""}${input.address ? `Адрес или ориентир, указанный жителем: ${input.address}\n` : ""}${img ? "К обращению приложено фото." : ""}`,
+        text: `Обращение гражданина:\n"""${input.text}"""\n${input.place ? `Место по точке на карте: ${input.place}.\n` : ""}${input.address ? `Адрес или ориентир, указанный жителем: ${input.address}\n` : ""}${img ? "К обращению приложено фото." : ""}`,
       });
       const res = await c.messages.create({
         model: MODEL,

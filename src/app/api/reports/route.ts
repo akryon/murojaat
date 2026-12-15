@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { createReport } from "@/lib/queries";
+import { inUzbekistan } from "@/lib/domain";
 
 // Plain JSON endpoint for submitting a report. Unlike a server action it does
 // not depend on the build that served the page, so a tab opened before a
@@ -19,7 +20,7 @@ export async function POST(req: Request) {
   const lng = Number(body.lng);
   const lang = body.lang === "ru" ? "ru" : "uz";
   if (text.length < 15 || text.length > 2000) return NextResponse.json({ ok: false, error: "text" }, { status: 422 });
-  if (!Number.isFinite(lat) || !Number.isFinite(lng) || Math.abs(lat - 40.4) > 1.2 || Math.abs(lng - 71.4) > 1.8)
+  if (!Number.isFinite(lat) || !Number.isFinite(lng) || !inUzbekistan(lat, lng))
     return NextResponse.json({ ok: false, error: "place" }, { status: 422 });
   const photoRaw = typeof body.photo === "string" ? body.photo : null;
   const photo = photoRaw && photoRaw.startsWith("data:image/") && photoRaw.length < 3_000_000 ? photoRaw : null;

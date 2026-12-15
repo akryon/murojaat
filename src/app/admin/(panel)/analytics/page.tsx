@@ -1,3 +1,5 @@
+import { redirect } from "next/navigation";
+import { getRole } from "@/lib/auth";
 import { ArrowDownRight, ArrowUpRight, Minus } from "lucide-react";
 import { getLang } from "@/lib/lang";
 import { ta } from "@/lib/i18n-admin";
@@ -11,6 +13,7 @@ export const dynamic = "force-dynamic";
 export const metadata = { title: "Tahlil — Murojaat" };
 
 export default async function Analytics() {
+  if ((await getRole())?.kind !== "hokimiyat") redirect("/admin/queue");
   const lang = await getLang();
   const t = ta(lang);
   const [volume, cats, districts, agencies] = await Promise.all([dailyVolume(30), categoryStats(), districtStats(), agencyDiscipline()]);

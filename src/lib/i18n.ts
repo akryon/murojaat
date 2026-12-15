@@ -82,6 +82,8 @@ const dict = {
   },
   f_text_hint: { uz: "Qachondan beri, kimga taʼsir qilyapti — shuni yozsangiz, tezroq ishlanadi.", ru: "Укажите, с какого времени и кого это затрагивает — так решат быстрее." },
   f_place: { uz: "Qayerda?", ru: "Где?" },
+  f_region: { uz: "Hudud", ru: "Регион" },
+  f_region_fergana: { uz: "Fargʻona viloyati", ru: "Ферганская обл." },
   f_place_hint: { uz: "Xaritani bosing yoki joylashuvimni aniqlang.", ru: "Нажмите на карту или определите моё местоположение." },
   f_locate: { uz: "Joylashuvimni aniqlash", ru: "Определить местоположение" },
   f_address: { uz: "Manzil yoki moʻljal", ru: "Адрес или ориентир" },
@@ -100,7 +102,7 @@ const dict = {
   ai_s3: { uz: "Yaqin atrofdagi oʻxshash shikoyatlar tekshirilmoqda", ru: "Ищу похожие жалобы рядом" },
   ai_s4: { uz: "Ustuvorlik va muddat belgilanmoqda", ru: "Ставлю приоритет и срок" },
   f_err_text: { uz: "Muammoni kamida 15 ta belgida tasvirlab bering.", ru: "Опишите проблему хотя бы в 15 символах." },
-  f_err_place: { uz: "Joyni xaritada belgilang.", ru: "Отметьте место на карте." },
+  f_err_place: { uz: "Joyni xaritada belgilang (Oʻzbekiston hududida).", ru: "Отметьте место на карте (в пределах Узбекистана)." },
   f_err_server: { uz: "Murojaat yuborilmadi. Internetni tekshiring, sahifani yangilang va qayta yuboring — yozganlaringiz saqlanib qoladi.", ru: "Обращение не отправлено. Проверьте интернет, обновите страницу и отправьте снова — текст сохранится." },
   f_err_geo: { uz: "Joylashuvni aniqlab boʻlmadi. Xaritada qoʻlda belgilang.", ru: "Не удалось определить местоположение. Отметьте место на карте вручную." },
 

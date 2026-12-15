@@ -1,4 +1,4 @@
-import { Bot, User, Building2, Cog } from "lucide-react";
+import { Bot, User, Building2, Cog, Landmark, Wrench } from "lucide-react";
 import type { Event } from "@/lib/queries";
 import { STATUSES, type Lang } from "@/lib/domain";
 import { fmtDate } from "@/lib/i18n";
@@ -7,6 +7,8 @@ import { noteText } from "@/lib/notes";
 const ACTOR = {
   ai: { icon: Bot, cls: "bg-cobalt-soft text-cobalt" },
   operator: { icon: Building2, cls: "bg-[#eef1f5] text-ink-2" },
+  hokimiyat: { icon: Landmark, cls: "bg-ink text-white" },
+  agency: { icon: Wrench, cls: "bg-saffron-soft text-[#8a5c00]" },
   citizen: { icon: User, cls: "bg-tile-soft text-tile" },
   system: { icon: Cog, cls: "bg-[#eef1f5] text-muted" },
 } as const;

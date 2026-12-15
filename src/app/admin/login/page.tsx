@@ -1,12 +1,25 @@
 import { redirect } from "next/navigation";
 import Link from "next/link";
-import { ArrowLeft, BarChart3, Camera, Headset, Landmark, ListOrdered, Map, ShieldAlert, Sparkles } from "lucide-react";
+import { ArrowLeft, BarChart3, Building2, Camera, Construction, Droplets, Flame, Lamp, Landmark, ListOrdered, Map, ShieldAlert, Sparkles, Thermometer, Trash2, Users, Zap } from "lucide-react";
 import { LogoMark } from "@/components/Logo";
 import { LangSwitch } from "@/components/LangSwitch";
 import { isAdmin } from "@/lib/auth";
 import { getLang } from "@/lib/lang";
 import { ta } from "@/lib/i18n-admin";
 import { enterAs } from "../actions";
+import { CATEGORIES, CATEGORY_IDS, type Category } from "@/lib/domain";
+
+const ICONS: Record<Category, typeof Zap> = {
+  electricity: Zap,
+  water: Droplets,
+  heating: Thermometer,
+  gas: Flame,
+  roads: Construction,
+  waste: Trash2,
+  lighting: Lamp,
+  housing: Building2,
+  other: Users,
+};
 
 export const metadata = { title: "Kirish — Murojaat" };
 
@@ -21,10 +34,6 @@ export default async function LoginPage() {
     { icon: ShieldAlert, t: t("f4_t"), d: t("f4_d") },
     { icon: Camera, t: t("f5_t"), d: t("f5_d") },
     { icon: BarChart3, t: t("f6_t"), d: t("f6_d") },
-  ];
-  const roles = [
-    { role: "dispatcher" as const, icon: Headset, t: t("role_disp_t"), d: t("role_disp_d") },
-    { role: "leader" as const, icon: Landmark, t: t("role_lead_t"), d: t("role_lead_d") },
   ];
   return (
     <div className="grid min-h-dvh lg:grid-cols-[1.05fr_1fr]">
@@ -59,24 +68,41 @@ export default async function LoginPage() {
 
       <section className="flex flex-col bg-paper px-6 py-10 sm:px-12 lg:py-14">
         <div className="hidden justify-end lg:flex"><LangSwitch lang={lang} /></div>
-        <div className="my-auto w-full max-w-md self-center py-10">
+        <div className="my-auto w-full max-w-xl self-center py-10">
           <h2 className="font-display text-[26px] font-semibold tracking-[-0.02em]">{t("role_title")}</h2>
           <p className="mt-2 text-[15px] text-ink-2">{t("role_lead")}</p>
-          <div className="mt-8 space-y-3">
-            {roles.map((r) => (
-              <form key={r.role} action={enterAs.bind(null, r.role)}>
-                <button className="group flex w-full items-center gap-4 rounded-2xl border border-line bg-card p-5 text-left transition-colors hover:border-cobalt hover:bg-cobalt-soft/50">
-                  <span className="grid h-12 w-12 shrink-0 place-items-center rounded-xl bg-cobalt-soft text-cobalt group-hover:bg-cobalt group-hover:text-white">
-                    <r.icon className="h-6 w-6" />
-                  </span>
-                  <span className="min-w-0 flex-1">
-                    <span className="block text-[16px] font-semibold text-ink">{r.t}</span>
-                    <span className="mt-0.5 block text-[13.5px] leading-snug text-ink-2">{r.d}</span>
-                  </span>
-                  <span className="rounded-lg bg-ink px-3 py-1.5 text-[13px] font-semibold text-white group-hover:bg-cobalt">{t("enter")}</span>
-                </button>
-              </form>
-            ))}
+          <form action={enterAs.bind(null, "hokimiyat")} className="mt-8">
+            <button className="group flex w-full items-center gap-4 rounded-2xl border border-line bg-card p-5 text-left transition-colors hover:border-cobalt hover:bg-cobalt-soft/50">
+              <span className="grid h-12 w-12 shrink-0 place-items-center rounded-xl bg-ink text-white group-hover:bg-cobalt">
+                <Landmark className="h-6 w-6" />
+              </span>
+              <span className="min-w-0 flex-1">
+                <span className="block text-[16px] font-semibold text-ink">{t("role_hok_t")}</span>
+                <span className="mt-0.5 block text-[13.5px] leading-snug text-ink-2">{t("role_hok_d")}</span>
+              </span>
+              <span className="rounded-lg bg-ink px-3 py-1.5 text-[13px] font-semibold text-white group-hover:bg-cobalt">{t("enter")}</span>
+            </button>
+          </form>
+
+          <h3 className="mt-8 text-[15px] font-semibold text-ink">{t("role_services")}</h3>
+          <p className="mt-1 text-[13.5px] leading-snug text-ink-2">{t("role_services_d")}</p>
+          <div className="mt-4 grid gap-2 sm:grid-cols-2">
+            {CATEGORY_IDS.map((c) => {
+              const Icon = ICONS[c];
+              return (
+                <form key={c} action={enterAs.bind(null, `agency:${c}`)}>
+                  <button className="group flex h-full w-full items-center gap-3 rounded-xl border border-line bg-card p-3 text-left transition-colors hover:border-cobalt hover:bg-cobalt-soft/50">
+                    <span className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-cobalt-soft text-cobalt group-hover:bg-cobalt group-hover:text-white">
+                      <Icon className="h-[18px] w-[18px]" />
+                    </span>
+                    <span className="min-w-0">
+                      <span className="block text-[14px] font-semibold leading-tight text-ink">{CATEGORIES[c].name[lang]}</span>
+                      <span className="mt-0.5 block text-[12px] leading-snug text-muted">{CATEGORIES[c].agency[lang]}</span>
+                    </span>
+                  </button>
+                </form>
+              );
+            })}
           </div>
           <Link href="/" className="mt-8 inline-flex items-center gap-1.5 text-[14px] text-ink-2 hover:text-ink">
             <ArrowLeft className="h-4 w-4" /> {t("back_site")}

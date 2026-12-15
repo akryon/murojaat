@@ -1,11 +1,13 @@
 import Link from "next/link";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
+import { getRole } from "@/lib/auth";
+import { allowedNext, canSee } from "@/lib/roles";
 import { ArrowLeft, Phone, Sparkles } from "lucide-react";
 import { getIssue } from "@/lib/queries";
 import { getLang } from "@/lib/lang";
 import { ta } from "@/lib/i18n-admin";
 import { fmtDate, fmtDuration } from "@/lib/i18n";
-import { CATEGORIES, PRIORITIES, STATUSES, districtName, type Category, type Status } from "@/lib/domain";
+import { CATEGORIES, CATEGORY_IDS, PRIORITIES, STATUSES, districtName, type Category, type Status } from "@/lib/domain";
 import { tone, TONE_CLASS } from "@/lib/status";
 import { StatusTrack } from "@/components/StatusTrack";
 import { Timeline } from "@/components/Timeline";
@@ -15,19 +17,16 @@ import { BeforeAfter } from "@/components/BeforeAfter";
 
 export const dynamic = "force-dynamic";
 
-const NEXT: Record<Status, Status[]> = {
-  new: ["assigned", "in_progress", "rejected"],
-  assigned: ["in_progress", "resolved", "rejected"],
-  in_progress: ["resolved", "rejected"],
-  resolved: ["in_progress"],
-  rejected: ["new"],
-};
-
 export default async function IssuePage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const data = await getIssue(Number(id));
   if (!data) notFound();
   const { issue, reports, events } = data;
+  const role = await getRole();
+  if (!role) redirect("/admin/login");
+  // An agency opens only problems handed over to it.
+  if (!canSee(role, issue)) redirect("/admin/queue");
+  const next = allowedNext(role, issue);
   const lang = await getLang();
   const t = ta(lang);
   const cat = CATEGORIES[issue.category as Category];
@@ -36,10 +35,11 @@ export default async function IssuePage({ params }: { params: Promise<{ id: stri
   const open = ["new", "assigned", "in_progress"].includes(issue.status);
   const first = reports[0];
   const label = (s: Status) =>
-    s === "assigned" ? t("to_assigned") :
-    s === "in_progress" ? (issue.status === "resolved" ? t("reopen") : t("to_in_progress")) :
+    s === "assigned" ? (issue.status === "resolved" ? t("reassign") : t("to_assigned")) :
+    s === "in_progress" ? t("to_in_progress") :
     s === "resolved" ? t("to_resolved") :
-    s === "rejected" ? t("to_rejected") : t("reopen");
+    s === "rejected" ? t("to_rejected") :
+    role.kind === "agency" ? t("return_hok") : t("reopen");
 
   return (
     <div>
@@ -134,9 +134,24 @@ export default async function IssuePage({ params }: { params: Promise<{ id: stri
         <aside className="space-y-6">
           <section className="rounded-[20px] border border-line bg-card p-6">
             <h2 className="text-[16px] font-semibold">{t("action_title")}</h2>
+            {next.length === 0 ? (
+              <p className="mt-3 rounded-xl bg-paper px-4 py-3 text-[14px] leading-snug text-ink-2">
+                {open ? t("with_agency", { a: cat.agency[lang] }) : t("closed")}
+              </p>
+            ) : (
             <ActionForm
               id={issue.id}
-              buttons={NEXT[issue.status].map((st) => ({ status: st, label: label(st) }))}
+              buttons={next.map((st) => ({ status: st, label: label(st) }))}
+              assign={
+                next.includes("assigned")
+                  ? {
+                      label: t("assign_to"),
+                      current: issue.category,
+                      ai: t("ai_pick"),
+                      options: CATEGORY_IDS.map((c) => [c, CATEGORIES[c].agency[lang]] as [string, string]),
+                    }
+                  : undefined
+              }
               L={{
                 note: t("action_note"),
                 note_ph: t("action_note_ph"),
@@ -148,6 +163,7 @@ export default async function IssuePage({ params }: { params: Promise<{ id: stri
                 failed: t("failed"),
               }}
             />
+            )}
           </section>
 
           <section className="rounded-[20px] border border-cobalt/20 bg-cobalt-soft/60 p-6">

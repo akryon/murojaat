@@ -1,6 +1,7 @@
 import { sql, ready, trackingCode } from "./db";
 import { analyzeReport, findDuplicate, type Analysis, type Candidate } from "./ai";
-import { districtName, nearestDistrict, slaHours, type Priority, type Status, OPEN_STATUSES } from "./domain";
+import { CATEGORIES, placeLabel, nearestDistrict, slaHours, type Category, type Priority, type Status, OPEN_STATUSES } from "./domain";
+import { AGENCY_STATUSES } from "./roles";
 
 export type Issue = {
   id: number;
@@ -96,7 +97,7 @@ export async function createReport(input: {
   contact?: string | null;
 }): Promise<{ code: string; issueId: number; analysis: Analysis; merged: boolean; reportCount: number }> {
   await ready();
-  const place = districtName(nearestDistrict(input.lat, input.lng), "ru");
+  const place = placeLabel(nearestDistrict(input.lat, input.lng), "ru");
   const analysis = await analyzeReport({ text: input.text, photo: input.photo, address: input.address, place });
 
   const candidates = (await sql<Candidate[]>`
@@ -213,28 +214,32 @@ export async function districtStats() {
     from issues i group by i.district`;
 }
 
-export async function totals() {
+// With an agency given, counts only the problems handed over to that agency.
+export async function totals(agency?: Category) {
   await ready();
+  const mine = agency ? sql`category = ${agency} and status in ${sql(AGENCY_STATUSES)}` : sql`true`;
   const [t] = await sql<{ issues: number; reports: number; resolved: number; open: number; overdue: number; merged: number; avg_hours: number | null; avg_rating: number | null; demo: number }[]>`
     select
-      (select count(*)::int from issues) as issues,
-      (select count(*)::int from reports) as reports,
-      (select count(*)::int from issues where status = 'resolved') as resolved,
-      (select count(*)::int from issues where status in ${sql(OPEN_STATUSES)}) as open,
-      (select count(*)::int from issues where status in ${sql(OPEN_STATUSES)} and due_at < now()) as overdue,
-      (select (count(*) - count(distinct issue_id))::int from reports) as merged,
-      (select avg(extract(epoch from (resolved_at - created_at)) / 3600)::float from issues where status = 'resolved') as avg_hours,
-      (select avg(rating)::float from reports where rating is not null) as avg_rating,
-      (select count(*)::int from issues where is_demo) as demo`;
+      (select count(*)::int from issues where ${mine}) as issues,
+      (select count(*)::int from reports r join issues i on i.id = r.issue_id where ${mine}) as reports,
+      (select count(*)::int from issues where ${mine} and status = 'resolved') as resolved,
+      (select count(*)::int from issues where ${mine} and status in ${sql(OPEN_STATUSES)}) as open,
+      (select count(*)::int from issues where ${mine} and status in ${sql(OPEN_STATUSES)} and due_at < now()) as overdue,
+      (select (count(*) - count(distinct issue_id))::int from reports r join issues i on i.id = r.issue_id where ${mine}) as merged,
+      (select avg(extract(epoch from (resolved_at - created_at)) / 3600)::float from issues where ${mine} and status = 'resolved') as avg_hours,
+      (select avg(rating)::float from reports r join issues i on i.id = r.issue_id where ${mine} and rating is not null) as avg_rating,
+      (select count(*)::int from issues where ${mine} and is_demo) as demo`;
   return t;
 }
 
 // ---------- agency dashboard ----------
 
-export async function listIssues(f: { status?: string; category?: string; district?: string; sort?: string }) {
+export async function listIssues(f: { status?: string; category?: string; district?: string; sort?: string; agency?: Category }) {
   await ready();
   await escalateOverdue();
   const conds = [sql`true`];
+  // An agency sees only what the hokimiyat has handed over to it.
+  if (f.agency) conds.push(sql`category = ${f.agency} and status in ${sql(AGENCY_STATUSES)}`);
   if (f.status === "open") conds.push(sql`status in ${sql(OPEN_STATUSES)}`);
   else if (f.status === "overdue") conds.push(sql`status in ${sql(OPEN_STATUSES)} and due_at < now()`);
   else if (f.status) conds.push(sql`status = ${f.status}`);
@@ -260,14 +265,23 @@ export async function getIssue(id: number) {
   return { issue, reports, events };
 }
 
-export async function setStatus(id: number, status: Status, note: string | null, afterPhoto: string | null = null) {
+export async function setStatus(id: number, status: Status, note: string | null, afterPhoto: string | null = null, actor = "operator") {
   await ready();
   const closing = status === "resolved" || status === "rejected";
   await sql`update issues set status = ${status}, updated_at = now(),
     resolved_at = ${closing ? sql`now()` : null},
     after_photo = ${status === "resolved" ? afterPhoto : sql`after_photo`}
     where id = ${id}`;
-  await sql`insert into events (issue_id, status, note, actor) values (${id}, ${status}, ${note}, 'operator')`;
+  await sql`insert into events (issue_id, status, note, actor) values (${id}, ${status}, ${note}, ${actor})`;
+}
+
+// The hokimiyat hands a problem to an agency. It may pick another agency than
+// the one the AI chose; the problem's category then follows the choice.
+export async function assignIssue(id: number, category: Category, comment: string | null) {
+  await ready();
+  await sql`update issues set status = 'assigned', category = ${category}, updated_at = now(), resolved_at = null where id = ${id}`;
+  await sql`insert into events (issue_id, status, note, actor) values (${id}, 'assigned', ${`Передано: ${CATEGORIES[category].agency.ru}`}, 'hokimiyat')`;
+  if (comment) await sql`insert into events (issue_id, note, actor) values (${id}, ${comment}, 'hokimiyat')`;
 }
 
 export async function categoryStats() {

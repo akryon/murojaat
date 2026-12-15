@@ -1,5 +1,7 @@
 import Link from "next/link";
-import { Sparkles, Users } from "lucide-react";
+import { Sparkles, Users, Wrench } from "lucide-react";
+import { getRole } from "@/lib/auth";
+import { roleName } from "@/lib/roles";
 import { getLang } from "@/lib/lang";
 import { ta } from "@/lib/i18n-admin";
 import { fmtDuration } from "@/lib/i18n";
@@ -17,14 +19,18 @@ type SP = { status?: string; category?: string; district?: string; sort?: string
 
 export default async function Queue({ searchParams }: { searchParams: Promise<SP> }) {
   const sp = await searchParams;
+  const role = await getRole();
+  const agency = role?.kind === "agency" ? role.category : undefined;
   const status = sp.status ?? "open";
   const lang = await getLang();
   const t = ta(lang);
   const [issues, tot, digest, [urgent]] = await Promise.all([
-    listIssues({ ...sp, status: status === "all" ? undefined : status }),
-    totals(),
-    dailyDigest(lang),
-    sql<{ n: number }[]>`select count(*)::int as n from issues where priority = 'urgent' and status in ('new','assigned','in_progress')`,
+    listIssues({ ...sp, category: agency ? undefined : sp.category, agency, status: status === "all" ? undefined : status }),
+    totals(agency),
+    agency ? Promise.resolve(null) : dailyDigest(lang),
+    agency
+      ? sql<{ n: number }[]>`select count(*)::int as n from issues where priority = 'urgent' and category = ${agency} and status in ('assigned','in_progress')`
+      : sql<{ n: number }[]>`select count(*)::int as n from issues where priority = 'urgent' and status in ('new','assigned','in_progress')`,
   ]);
   const mergedPct = tot.reports ? Math.round((tot.merged / tot.reports) * 100) : 0;
 
@@ -47,6 +53,15 @@ export default async function Queue({ searchParams }: { searchParams: Promise<SP
           <Kpi label={t("k_merged")} value={tot.merged} tone="cobalt" sub={t("k_merged_sub", { p: mergedPct })} />
         </section>
 
+        {role?.kind === "agency" || !digest ? (
+          <section className="rounded-[20px] bg-ink p-6 text-white">
+            <h2 className="flex items-center gap-2 text-[15px] font-semibold">
+              <Wrench className="h-4 w-4 text-[#7fe0e7]" /> {t("my_agency")}
+            </h2>
+            <p className="mt-3 font-display text-[20px] font-semibold leading-snug">{role ? roleName(role, lang) : ""}</p>
+            <p className="mt-3 text-[14px] leading-snug text-white/75">{t("my_agency_d")}</p>
+          </section>
+        ) : (
         <section className="rounded-[20px] bg-ink p-6 text-white">
           <h2 className="flex items-center gap-2 text-[15px] font-semibold">
             <Sparkles className="h-4 w-4 text-[#7fe0e7]" /> {t("digest")}
@@ -61,6 +76,7 @@ export default async function Queue({ searchParams }: { searchParams: Promise<SP
           </ul>
           <p className="mt-4 text-[12px] text-white/45">{digest.source === "claude" ? t("digest_claude") : t("digest_rules")}</p>
         </section>
+        )}
       </div>
 
       <section className="rounded-[20px] border border-line bg-card">
@@ -69,7 +85,7 @@ export default async function Queue({ searchParams }: { searchParams: Promise<SP
             {([
               ["open", t("f_open")],
               ["overdue", t("f_overdue")],
-              ["new", t("f_new")],
+              agency ? (["assigned", t("f_tasks")] as const) : (["new", t("f_new")] as const),
               ["resolved", t("f_resolved")],
               ["all", t("f_all")],
             ] as const).map(([v, l]) => (
@@ -85,7 +101,9 @@ export default async function Queue({ searchParams }: { searchParams: Promise<SP
           </nav>
           <form className="ml-auto flex flex-wrap gap-2" action="/admin/queue">
             <input type="hidden" name="status" value={status} />
-            <AutoSelect name="category" value={sp.category} all={t("f_any_cat")} options={CATEGORY_IDS.map((c) => [c, CATEGORIES[c].name[lang]] as [string, string])} />
+            {!agency && (
+              <AutoSelect name="category" value={sp.category} all={t("f_any_cat")} options={CATEGORY_IDS.map((c) => [c, CATEGORIES[c].name[lang]] as [string, string])} />
+            )}
             <AutoSelect name="district" value={sp.district} all={t("f_any_district")} options={DISTRICTS.map((d) => [d.id, d.name[lang]] as [string, string])} />
             <AutoSelect
               name="sort"

@@ -5,9 +5,10 @@ import { Camera, LocateFixed, X, Loader2 } from "lucide-react";
 import { CityMap } from "@/components/map";
 import { compressImage as compress } from "@/lib/compress";
 import { AiOverlay } from "@/components/AiOverlay";
+import { REGIONS } from "@/lib/domain";
 
 type Labels = Record<
-  | "f_text" | "f_text_ph" | "f_text_hint" | "f_place" | "f_place_hint" | "f_locate" | "f_address" | "f_address_ph"
+  | "f_region" | "f_region_fergana" | "f_text" | "f_text_ph" | "f_text_hint" | "f_place" | "f_place_hint" | "f_locate" | "f_address" | "f_address_ph"
   | "f_photo" | "f_photo_add" | "f_photo_remove" | "f_contact" | "f_contact_hint" | "f_optional" | "f_send"
   | "f_sending" | "f_err_text" | "f_err_place" | "f_err_server" | "f_err_geo"
   | "ai_title" | "ai_s1" | "ai_s2" | "ai_s3" | "ai_s4",
@@ -18,6 +19,7 @@ export function ReportForm({ lang, L }: { lang: "uz" | "ru"; L: Labels }) {
   const [text, setText] = useState("");
   const [pick, setPick] = useState<[number, number] | null>(null);
   const [fly, setFly] = useState<[number, number] | null>(null);
+  const [flyZoom, setFlyZoom] = useState<number | undefined>(undefined);
   const [address, setAddress] = useState("");
   const [contact, setContact] = useState("");
   const [photo, setPhoto] = useState<string | null>(null);
@@ -49,6 +51,7 @@ export function ReportForm({ lang, L }: { lang: "uz" | "ru"; L: Labels }) {
       (p) => {
         const ll: [number, number] = [p.coords.latitude, p.coords.longitude];
         setPick(ll);
+        setFlyZoom(undefined);
         setFly(ll);
         setLocating(false);
         setError(null);
@@ -191,12 +194,27 @@ export function ReportForm({ lang, L }: { lang: "uz" | "ru"; L: Labels }) {
             {L.f_locate}
           </button>
         </div>
+        <select
+          aria-label={L.f_region}
+          defaultValue="fargona"
+          onChange={(e) => {
+            const r = REGIONS.find((x) => x.id === e.target.value);
+            setFlyZoom(12);
+            setFly(r ? [r.lat, r.lng] : [40.386, 71.786]);
+          }}
+          className="mt-3 w-full rounded-xl border border-line bg-card px-3.5 py-2.5 text-[14px] text-ink focus:border-cobalt focus:outline-none focus:ring-4 focus:ring-cobalt/10"
+        >
+          <option value="fargona">{L.f_region}: {L.f_region_fergana}</option>
+          {REGIONS.map((r) => (
+            <option key={r.id} value={r.id}>{L.f_region}: {r.name[lang]}</option>
+          ))}
+        </select>
         <div
           className={`mt-3 h-[340px] overflow-hidden rounded-2xl border lg:h-auto lg:min-h-[420px] lg:flex-1 ${
             error === L.f_err_place ? "border-pom" : "border-line"
           }`}
         >
-          <CityMap zoom={13} center={[40.386, 71.786]} pick={pick} flyTo={fly} onPick={(lat, lng) => setPick([lat, lng])} />
+          <CityMap zoom={13} center={[40.386, 71.786]} pick={pick} flyTo={fly} flyZoom={flyZoom} onPick={(lat, lng) => setPick([lat, lng])} />
         </div>
         {pick && (
           <p className="mt-2 text-[13px] text-muted tnum">

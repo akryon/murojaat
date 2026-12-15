@@ -1,5 +1,5 @@
 import type postgres from "postgres";
-import { CATEGORIES, DISTRICTS, slaHours, type Category, type Priority, type Status } from "./domain";
+import { CATEGORIES, FERGANA_DISTRICTS as DISTRICTS, slaHours, type Category, type Priority, type Status } from "./domain";
 
 // Demo dataset. Everything inserted here is flagged is_demo = true and the UI
 // labels it as demo data. It exists so the dashboard and the map can be

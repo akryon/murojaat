@@ -8,10 +8,13 @@ import { compressImage } from "@/lib/compress";
 import type { Status } from "@/lib/domain";
 
 type Btn = { status: Status; label: string };
+type Assign = { label: string; current: string; ai: string; options: [string, string][] };
 type Labels = { note: string; note_ph: string; photo: string; photo_hint: string; photo_add: string; need_photo: string; remove: string; failed: string };
 
-export function ActionForm({ id, buttons, L }: { id: number; buttons: Btn[]; L: Labels }) {
+export function ActionForm({ id, buttons, L, assign }: { id: number; buttons: Btn[]; L: Labels; assign?: Assign }) {
   const router = useRouter();
+  const [agency, setAgency] = useState(assign?.current ?? "");
+  const agencyName = assign?.options.find(([v]) => v === agency)?.[1] ?? "";
   const [note, setNote] = useState("");
   const [photo, setPhoto] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -29,7 +32,7 @@ export function ActionForm({ id, buttons, L }: { id: number; buttons: Btn[]; L: 
     setBusy(status);
     start(async () => {
       try {
-        const r = await changeStatus(id, status, note, status === "resolved" ? photo : null);
+        const r = await changeStatus(id, status, note, status === "resolved" ? photo : null, status === "assigned" ? agency : undefined);
         if (!r.ok) setError(r.error === "photo" ? L.need_photo : L.failed);
         else {
           setNote("");
@@ -97,6 +100,24 @@ export function ActionForm({ id, buttons, L }: { id: number; buttons: Btn[]; L: 
         </div>
       )}
 
+      {assign && (
+        <div className="mt-3">
+          <label htmlFor="agency" className="text-[13px] text-muted">{assign.label}</label>
+          <select
+            id="agency"
+            value={agency}
+            onChange={(e) => setAgency(e.target.value)}
+            className="mt-1.5 w-full rounded-xl border border-line bg-card px-3.5 py-2.5 text-[14px] font-medium text-ink focus:border-cobalt focus:outline-none focus:ring-4 focus:ring-cobalt/10"
+          >
+            {assign.options.map(([v, l]) => (
+              <option key={v} value={v}>
+                {l}{v === assign.current ? ` (${assign.ai})` : ""}
+              </option>
+            ))}
+          </select>
+        </div>
+      )}
+
       {error && <p role="alert" className="mt-3 rounded-lg bg-pom-soft px-3 py-2 text-[13px] text-pom">{error}</p>}
 
       <div className="mt-3 flex flex-wrap gap-2">
@@ -113,7 +134,7 @@ export function ActionForm({ id, buttons, L }: { id: number; buttons: Btn[]; L: 
             }`}
           >
             {busy === b.status && <Loader2 className="h-4 w-4 animate-spin" />}
-            {b.label}
+            {b.status === "assigned" && agencyName ? `${b.label} → ${agencyName}` : b.label}
           </button>
         ))}
       </div>

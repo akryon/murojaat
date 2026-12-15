@@ -50,11 +50,11 @@ function ClickToPick({ onPick }: { onPick?: (lat: number, lng: number) => void }
   return null;
 }
 
-function FlyTo({ to }: { to: [number, number] | null }) {
+function FlyTo({ to, zoom }: { to: [number, number] | null; zoom?: number }) {
   const map = useMap();
   useEffect(() => {
-    if (to) map.flyTo(to, Math.max(map.getZoom(), 15), { duration: 0.6 });
-  }, [to, map]);
+    if (to) map.flyTo(to, zoom ?? Math.max(map.getZoom(), 15), { duration: 0.6 });
+  }, [to, zoom, map]);
   return null;
 }
 
@@ -65,6 +65,7 @@ export default function CityMap({
   pick,
   onPick,
   flyTo = null,
+  flyZoom,
   popupLabels,
   className = "h-full w-full",
   center = REGION,
@@ -76,6 +77,7 @@ export default function CityMap({
   pick?: [number, number] | null;
   onPick?: (lat: number, lng: number) => void;
   flyTo?: [number, number] | null;
+  flyZoom?: number;
   popupLabels?: { reports: string; status: Record<string, string>; district: Record<string, string>; open?: string; me_too?: string; me_too_done?: string };
   linkPrefix?: string;
   className?: string;
@@ -100,7 +102,7 @@ export default function CityMap({
         maxZoom={19}
       />
       {onPick && <ClickToPick onPick={onPick} />}
-      <FlyTo to={flyTo} />
+      <FlyTo to={flyTo} zoom={flyZoom} />
       {issues.map((i) => {
         const tn = tone(i.status, i.due_at);
         const popup = popupLabels && (
