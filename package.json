@@ -6,16 +6,20 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "next lint"
+    "lint": "next lint",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit",
+    "seed:reset": "tsx src/scripts/reset-demo.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.14.0",
-    "@fontsource-variable/onest": "^5.3.1",
-    "@fontsource-variable/unbounded": "^5.3.0",
+    "@fontsource-variable/golos-text": "^5.2.5",
+    "@fontsource-variable/jetbrains-mono": "^5.2.5",
     "leaflet": "^1.9.4",
     "lucide-react": "^1.82.0",
     "next": "^15.5.29",
     "postgres": "^4.1.1",
+    "qrcode": "^1.5.4",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "react-leaflet": "^5.0.0",
@@ -25,10 +29,12 @@
     "@tailwindcss/postcss": "^4.3.5",
     "@types/leaflet": "^1.9.23",
     "@types/node": "^26.6.11",
+    "@types/qrcode": "^1.5.5",
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
     "tailwindcss": "^4.3.5",
     "tsx": "^4.23.15",
-    "typescript": "^5.9.3"
+    "typescript": "^5.9.3",
+    "vitest": "^3.2.4"
   }
 }
