@@ -1,5 +1,21 @@
-import Anthropic from "@anthropic-ai/sdk";
-import { CATEGORIES, CATEGORY_IDS, FERGANA_DISTRICTS, REGIONS, type Category, type Priority } from "./domain";
+import {
+  CATEGORIES,
+  CATEGORY_IDS,
+  FERGANA_DISTRICTS,
+  OTHER_REGIONS,
+  type Category,
+  type Priority,
+} from "@/lib/domain";
+import {
+  aiCircuitBreaker,
+  callModelJson,
+  callModelText,
+  configuredProviders,
+  extractErrorInfo,
+  isProviderConfigured,
+  parseModelList,
+} from "./ai-providers";
+import { analyzeByRules, findDuplicateByRules } from "./rules-classifier";
 
 export type Analysis = {
   category: Category;
@@ -8,208 +24,320 @@ export type Analysis = {
   title_ru: string;
   summary: string;
   confidence: number;
-  source: "claude" | "rules";
+  source: "ai" | "rules";
+  model: string;
   reason: string;
 };
 
-export type Candidate = { id: number; category: string; title_ru: string; summary: string; distance_m: number };
+export type Candidate = {
+  id: number;
+  category: string;
+  title_ru: string;
+  summary: string;
+  distance_m: number;
+};
 
-const MODEL = process.env.AI_MODEL || "claude-haiku-5-5";
+const REPORT_TIMEOUT_MS = 8_000;
+const DIGEST_TIMEOUT_MS = 6_000;
 
-function client() {
-  const key = process.env.ANTHROPIC_API_KEY;
-  return key ? new Anthropic({ apiKey: key, timeout: 25_000, maxRetries: 1 }) : null;
-}
-
-export const aiEnabled = () => Boolean(process.env.ANTHROPIC_API_KEY);
+const VALID_PRIORITIES = new Set<Priority>(["urgent", "high", "normal"]);
+const VALID_CATEGORIES = new Set<string>(CATEGORY_IDS);
 
 const CATEGORY_GUIDE = CATEGORY_IDS.map(
-  (c) => `- ${c}: ${CATEGORIES[c].name.ru} / ${CATEGORIES[c].name.uz} → ${CATEGORIES[c].agency.ru}`,
+  (c) => `- ${c}: ${CATEGORIES[c].name.ru} / ${CATEGORIES[c].name.uz} -> ${CATEGORIES[c].agency.ru}`,
 ).join("\n");
 
-const PLACES = FERGANA_DISTRICTS.map((d) => `${d.name.ru} (${d.name.uz})`).join("; ");
-const REGION_LIST = REGIONS.map((d) => `${d.name.ru} (${d.name.uz})`).join("; ");
+const FERGANA_PLACES = FERGANA_DISTRICTS.map((d) => `${d.name.ru} (${d.name.uz})`).join("; ");
+const OTHER_REGION_PLACES = OTHER_REGIONS.map((r) => `${r.name.ru} (${r.name.uz})`).join("; ");
 
-const SYSTEM = `Ты — диспетчер службы обращений граждан Республики Узбекистан. Пилот идёт в Ферганской области, но обращения принимаются со всей страны.
-Города и районы Ферганской области: ${PLACES}.
-Другие регионы: ${REGION_LIST}.
-Внимание: Кува (Кувинский район, Quva) и Кувасай (город Кувасай, Quvasoy) — разные места примерно в 40 км друг от друга; Фергана (город) и Ферганский район тоже разные.
-Место обращения определено по точке на карте и передаётся тебе отдельно — считай его верным. Не исправляй и не «уточняй» названия мест из текста, не подменяй одно место другим и не пиши, что адрес указан неполно, если район известен по карте.
-Граждане пишут на узбекском (латиница или кириллица), русском или смешанно, часто с ошибками.
-Твоя задача — разобрать обращение для очереди исполнителя.
+const ANALYZE_SYSTEM = `Ты — диспетчер службы обращений граждан Республики Узбекистан. Пилот идёт в Ферганской области, но обращения принимаются со всей страны.
 
-Категории и ответственные органы:
+География:
+- 19 городов и районов Ферганской области: ${FERGANA_PLACES}.
+- 13 остальных регионов Узбекистана: ${OTHER_REGION_PLACES}.
+
+Важные географические различия (не путай!):
+- Quva (Кувинский р-н) и Quvasoy (г. Кувасай) — разные места примерно в 40 км друг от друга.
+- Fargʻona shahri (г. Фергана) и Fargʻona tumani (Ферганский р-н) — разные административные единицы.
+- Toshkent shahri (г. Ташкент) и Toshkent viloyati (Ташкентская обл.: Chirchiq, Angren, Olmaliq и др.) — разные регионы.
+- Регионы страны: Samarqand, Buxoro, Andijon, Namangan, Qoraqalpogʻiston (Nukus, Beruniy, Qoʻngʻirot, Moʻynoq) и остальные области — НЕ добавляй «Ферганская область» к обращениям из других регионов.
+
+Место обращения определено по точке на карте и передаётся тебе в поле «Место по точке на карте» уже в точном формате — доверяй ему, не заменяй одно место другим и не дописывай область поверх другого региона.
+
+Языки и диалекты:
+Граждане пишут на новом узбекском латинском алфавите 2026 года (Ö/ö, Ğ/ğ, Ş/ş, Ç/ç — например, köça, çiroq, çiqindi, yöl, Farğona), классической узбекской латинице (Oʻ, Gʻ, Sh, Ch — с разными апострофами или без них), узбекской кириллице, русском или смешанном языке (суржик), с опечатками и региональными разговорными словами (Фергана, Ташкент, Хорезм, Самарканд, Бухара, Каракалпакстан, юг: svet, tok, chiroq, suv, gaz, dom, podyezd, axlat, chuqur, kotyol и т. д.). Понимай смысл независимо от алфавита, стиля и акцента.
+
+Категории и ответственные службы:
 ${CATEGORY_GUIDE}
 
 Приоритет:
-- urgent: прямая угроза жизни или здоровью (запах газа, искрит проводка, прорыв трубы с затоплением, нет света у человека на медицинском оборудовании, покусали собаки);
-- high: затронуто много людей или уязвимые люди (пожилые, дети, люди с инвалидностью), либо проблема длится больше недели;
-- normal: остальное.
-Не завышай приоритет без причины. Не выдумывай факты, которых нет в тексте.`;
+- urgent: прямая угроза жизни или здоровью (запах/утечка газа, искрит проводка или оборван провод, прорыв трубы с затоплением, пожар/дым, нет света у человека на кислородном/медицинском оборудовании, нападение собак, обрушение);
+- high: затронуто много жителей или уязвимые группы (дети, пожилые, люди с инвалидностью, школы/детсады), либо проблема длится неделю и дольше;
+- normal: остальные случаи.
 
-const ANALYZE_TOOL: Anthropic.Tool = {
-  name: "file_report",
-  description: "Записать разбор обращения гражданина",
-  input_schema: {
-    type: "object",
-    properties: {
-      category: { type: "string", enum: CATEGORY_IDS },
-      priority: { type: "string", enum: ["urgent", "high", "normal"] },
-      title_uz: { type: "string", description: "Короткий заголовок проблемы на узбекском (латиница), до 60 символов" },
-      title_ru: { type: "string", description: "Короткий заголовок проблемы на русском, до 60 символов" },
-      summary: { type: "string", description: "1–2 предложения для исполнителя на русском: что, где (используй место по карте), кого затрагивает" },
-      confidence: { type: "number", description: "Уверенность в категории от 0 до 1" },
-      reason: { type: "string", description: "Почему такая категория и приоритет, одно предложение на русском" },
-    },
-    required: ["category", "priority", "title_uz", "title_ru", "summary", "confidence", "reason"],
-  },
-};
+Правила против галлюцинаций:
+- НИКОГДА не выдумывай названия улиц, номера домов/квартир, количество пострадавших или факты, которых нет в тексте обращения или на фото.
+- Не завышай приоритет без оснований в тексте.
+- Если текст расплывчатый, слишком короткий или неоднозначный — снизь confidence ниже 0.7, чтобы диспетчер проверил обращение вручную.
 
-export async function analyzeReport(input: { text: string; photo?: string | null; address?: string | null; place?: string | null }): Promise<Analysis> {
-  const c = client();
-  if (c) {
+Верни строго один JSON-объект со всеми полями:
+{
+  "category": "<одно из: ${CATEGORY_IDS.join(" | ")}>",
+  "priority": "urgent | high | normal",
+  "title_uz": "<краткий заголовок на стандартной узбекской латинице (Oʻ, Gʻ, Sh, Ch), до 80 символов>",
+  "title_ru": "<краткий заголовок на русском, до 80 символов>",
+  "summary": "<1-2 предложения на русском для исполнителя: что случилось, где (используй переданное место), кого затрагивает; до 320 символов>",
+  "confidence": <число от 0 до 1>,
+  "reason": "<почему выбрана категория и приоритет, 1 предложение на русском, до 200 символов>"
+}`;
+
+const DUPLICATE_SYSTEM = `Ты объединяешь дубликаты обращений граждан в Республике Узбекистан.
+Дубликат — это та же самая физическая проблема в том же месте (та же авария, та же яма, тот же дом/подъезд). Похожая проблема в другом доме или на другой улице — НЕ дубликат.
+Верни строго один JSON-объект: {"issue_id": <целое число id из списка кандидатов или null>}.`;
+
+const DIGEST_SYSTEM = `Ты аналитик службы обращений граждан Республики Узбекистан.
+Пиши коротко и по делу для руководителя хокимията. Используй ТОЛЬКО факты и цифры из входных данных, ничего не выдумывай.
+3-4 пункта: что критично сейчас, где системный рост, где просрочки, что сделать сегодня.
+Без вступлений и без markdown-заголовков; каждый пункт с новой строки, начинается с «• ».`;
+
+function nonEmptyTrimmed(val: unknown, maxLen: number): string | null {
+  if (typeof val !== "string") return null;
+  const trimmed = val.trim().replace(/\s+/g, " ");
+  if (!trimmed) return null;
+  return trimmed.slice(0, maxLen);
+}
+
+/**
+ * Strictly validates raw LLM JSON output before accepting it into the domain.
+ * Returns null if any required field is missing, invalid, or hallucinated.
+ */
+export function validateAnalysis(raw: unknown, model: string): Analysis | null {
+  if (typeof raw !== "object" || raw === null || Array.isArray(raw)) {
+    return null;
+  }
+  const obj = raw as Record<string, unknown>;
+
+  if (typeof obj.category !== "string" || !VALID_CATEGORIES.has(obj.category)) {
+    return null;
+  }
+  if (typeof obj.priority !== "string" || !VALID_PRIORITIES.has(obj.priority as Priority)) {
+    return null;
+  }
+
+  const title_uz = nonEmptyTrimmed(obj.title_uz, 80);
+  const title_ru = nonEmptyTrimmed(obj.title_ru, 80);
+  const summary = nonEmptyTrimmed(obj.summary, 320);
+  const reason = nonEmptyTrimmed(obj.reason, 200);
+  if (!title_uz || !title_ru || !summary || !reason) {
+    return null;
+  }
+
+  let confNum: number;
+  if (typeof obj.confidence === "number" && Number.isFinite(obj.confidence)) {
+    confNum = obj.confidence;
+  } else if (typeof obj.confidence === "string" && obj.confidence.trim() !== "") {
+    confNum = Number(obj.confidence);
+    if (!Number.isFinite(confNum)) return null;
+  } else {
+    return null;
+  }
+
+  const confidence = Math.round(Math.max(0, Math.min(1, confNum)) * 100) / 100;
+
+  return {
+    category: obj.category as Category,
+    priority: obj.priority as Priority,
+    title_uz,
+    title_ru,
+    summary,
+    confidence,
+    source: "ai",
+    model,
+    reason,
+  };
+}
+
+export function aiEnabled(): boolean {
+  const models = parseModelList(process.env.AI_MODELS);
+  return models.some((spec) => spec.provider !== "rules" && isProviderConfigured(spec.provider));
+}
+
+export function aiStatus(): {
+  models: string[];
+  configuredProviders: string[];
+  circuits: Record<string, { state: string; failures: number; openUntil: number | null }>;
+} {
+  return {
+    models: parseModelList(process.env.AI_MODELS).map((s) => s.raw),
+    configuredProviders: configuredProviders(),
+    circuits: aiCircuitBreaker.snapshot(),
+  };
+}
+
+export async function analyzeReport(input: {
+  text: string;
+  photo?: string | null;
+  address?: string | null;
+  place?: string | null;
+  overDailyLimit?: boolean;
+}): Promise<Analysis> {
+  if (input.overDailyLimit) {
+    return analyzeByRules(input.text, input.place);
+  }
+
+  const models = parseModelList(process.env.AI_MODELS);
+  const hasPhoto = Boolean(input.photo?.startsWith("data:image/"));
+
+  const userLines = [`Обращение гражданина:\n"""${input.text}"""`];
+  if (input.place) {
+    userLines.push(`Место по точке на карте: ${input.place}.`);
+  }
+  if (input.address) {
+    userLines.push(`Адрес или ориентир, указанный жителем: ${input.address}`);
+  }
+  if (hasPhoto) {
+    userLines.push("К обращению приложено фото.");
+  }
+  const userText = userLines.join("\n");
+
+  for (const spec of models) {
+    if (spec.provider === "rules") {
+      return analyzeByRules(input.text, input.place);
+    }
+    if (!isProviderConfigured(spec.provider)) {
+      continue;
+    }
+    if (aiCircuitBreaker.isOpen(spec.raw)) {
+      continue;
+    }
+
     try {
-      const content: Anthropic.ContentBlockParam[] = [];
-      const img = input.photo?.match(/^data:(image\/(?:jpeg|png|webp));base64,(.+)$/);
-      if (img) {
-        content.push({
-          type: "image",
-          source: { type: "base64", media_type: img[1] as "image/jpeg", data: img[2] },
-        });
+      const raw = await callModelJson({
+        spec,
+        system: ANALYZE_SYSTEM,
+        userText,
+        imageDataUrl: input.photo,
+        timeoutMs: REPORT_TIMEOUT_MS,
+        maxTokens: 600,
+      });
+      const validated = validateAnalysis(raw, spec.raw);
+      if (validated) {
+        aiCircuitBreaker.recordSuccess(spec.raw);
+        return validated;
       }
-      content.push({
-        type: "text",
-        text: `Обращение гражданина:\n"""${input.text}"""\n${input.place ? `Место по точке на карте: ${input.place}.\n` : ""}${input.address ? `Адрес или ориентир, указанный жителем: ${input.address}\n` : ""}${img ? "К обращению приложено фото." : ""}`,
+      aiCircuitBreaker.recordFailure(spec.raw, false);
+      console.warn(`[ai] ${spec.raw} returned invalid analysis schema, cascading`);
+    } catch (err) {
+      const info = extractErrorInfo(err);
+      aiCircuitBreaker.recordFailure(spec.raw, info.fatal);
+      console.warn(`[ai] ${spec.raw} analyze failed (${info.status ?? "err"}): ${info.message}`);
+    }
+  }
+
+  return analyzeByRules(input.text, input.place);
+}
+
+export async function findDuplicate(
+  text: string,
+  a: Analysis,
+  candidates: Candidate[],
+  opts?: { overDailyLimit?: boolean },
+): Promise<number | null> {
+  if (candidates.length === 0) return null;
+  if (opts?.overDailyLimit) {
+    return findDuplicateByRules(a.category, candidates);
+  }
+
+  const models = parseModelList(process.env.AI_MODELS);
+  const list = candidates
+    .map((x) => `#${x.id} [${x.category}, ${Math.round(x.distance_m)} м] ${x.title_ru}. ${x.summary}`)
+    .join("\n");
+  const userText = `Новое обращение (${a.category}): "${text}"\n\nОткрытые проблемы рядом:\n${list}`;
+
+  for (const spec of models) {
+    if (spec.provider === "rules") {
+      return findDuplicateByRules(a.category, candidates);
+    }
+    if (!isProviderConfigured(spec.provider)) {
+      continue;
+    }
+    if (aiCircuitBreaker.isOpen(spec.raw)) {
+      continue;
+    }
+
+    try {
+      const raw = await callModelJson({
+        spec,
+        system: DUPLICATE_SYSTEM,
+        userText,
+        timeoutMs: REPORT_TIMEOUT_MS,
+        maxTokens: 200,
       });
-      const res = await c.messages.create({
-        model: MODEL,
-        max_tokens: 600,
-        system: SYSTEM,
-        tools: [ANALYZE_TOOL],
-        tool_choice: { type: "tool", name: ANALYZE_TOOL.name },
-        messages: [{ role: "user", content }],
-      });
-      const block = res.content.find((b) => b.type === "tool_use");
-      if (block && block.type === "tool_use") {
-        const o = block.input as Omit<Analysis, "source">;
-        if (CATEGORY_IDS.includes(o.category)) {
-          return { ...o, confidence: Math.max(0, Math.min(1, Number(o.confidence) || 0.5)), source: "claude" };
+
+      if (typeof raw === "object" && raw !== null && "issue_id" in raw) {
+        const id = (raw as { issue_id: unknown }).issue_id;
+        if (id === null) {
+          aiCircuitBreaker.recordSuccess(spec.raw);
+          return null;
+        }
+        if (typeof id === "number" && Number.isInteger(id)) {
+          aiCircuitBreaker.recordSuccess(spec.raw);
+          return candidates.some((c) => c.id === id) ? id : null;
         }
       }
-    } catch (e) {
-      console.error("[ai] analyze failed, falling back to rules:", e);
+
+      aiCircuitBreaker.recordFailure(spec.raw, false);
+      console.warn(`[ai] ${spec.raw} returned invalid duplicate schema, cascading`);
+    } catch (err) {
+      const info = extractErrorInfo(err);
+      aiCircuitBreaker.recordFailure(spec.raw, info.fatal);
+      console.warn(`[ai] ${spec.raw} duplicate check failed (${info.status ?? "err"}): ${info.message}`);
     }
   }
-  return analyzeByRules(input.text);
+
+  return findDuplicateByRules(a.category, candidates);
 }
 
-// Picks the open issue this report duplicates, if any. Only candidates of a
-// compatible category within a few hundred metres are passed in.
-export async function findDuplicate(text: string, a: Analysis, candidates: Candidate[]): Promise<number | null> {
-  if (candidates.length === 0) return null;
-  const c = client();
-  if (c) {
+export async function writeDigest(
+  facts: string,
+  opts?: { overDailyLimit?: boolean },
+): Promise<{ text: string; source: "ai" | "rules"; model: string }> {
+  if (opts?.overDailyLimit) {
+    return { text: "", source: "rules", model: "rules/local" };
+  }
+
+  const models = parseModelList(process.env.AI_MODELS);
+
+  for (const spec of models) {
+    if (spec.provider === "rules") {
+      return { text: "", source: "rules", model: "rules/local" };
+    }
+    if (!isProviderConfigured(spec.provider)) {
+      continue;
+    }
+    if (aiCircuitBreaker.isOpen(spec.raw)) {
+      continue;
+    }
+
     try {
-      const list = candidates
-        .map((x) => `#${x.id} [${x.category}, ${Math.round(x.distance_m)} м] ${x.title_ru}. ${x.summary}`)
-        .join("\n");
-      const res = await c.messages.create({
-        model: MODEL,
-        max_tokens: 200,
-        system:
-          "Ты объединяешь дубликаты обращений граждан. Дубликат — это та же самая физическая проблема в том же месте (одна и та же яма, одна и та же авария, один и тот же дом). Похожая проблема в другом доме — не дубликат.",
-        tools: [
-          {
-            name: "match",
-            description: "Указать, какой открытой проблеме соответствует новое обращение",
-            input_schema: {
-              type: "object",
-              properties: {
-                issue_id: { type: ["integer", "null"], description: "id проблемы-дубликата или null, если это новая проблема" },
-              },
-              required: ["issue_id"],
-            },
-          },
-        ],
-        tool_choice: { type: "tool", name: "match" },
-        messages: [
-          {
-            role: "user",
-            content: `Новое обращение (${a.category}): "${text}"\n\nОткрытые проблемы рядом:\n${list}`,
-          },
-        ],
+      const text = await callModelText({
+        spec,
+        system: DIGEST_SYSTEM,
+        userText: facts,
+        timeoutMs: DIGEST_TIMEOUT_MS,
+        maxTokens: 500,
       });
-      const block = res.content.find((b) => b.type === "tool_use");
-      if (block && block.type === "tool_use") {
-        const id = (block.input as { issue_id: number | null }).issue_id;
-        return candidates.some((x) => x.id === id) ? id : null;
+      if (text.trim()) {
+        aiCircuitBreaker.recordSuccess(spec.raw);
+        return { text: text.trim(), source: "ai", model: spec.raw };
       }
-    } catch (e) {
-      console.error("[ai] duplicate check failed, falling back to rules:", e);
+      aiCircuitBreaker.recordFailure(spec.raw, false);
+    } catch (err) {
+      const info = extractErrorInfo(err);
+      aiCircuitBreaker.recordFailure(spec.raw, info.fatal);
+      console.warn(`[ai] ${spec.raw} digest failed (${info.status ?? "err"}): ${info.message}`);
     }
   }
-  const same = candidates.filter((x) => x.category === a.category && x.distance_m < 250);
-  same.sort((p, q) => p.distance_m - q.distance_m);
-  return same[0]?.id ?? null;
-}
 
-export async function writeDigest(facts: string): Promise<{ text: string; source: "claude" | "rules" }> {
-  const c = client();
-  if (c) {
-    try {
-      const res = await c.messages.create({
-        model: MODEL,
-        max_tokens: 500,
-        system:
-          "Ты аналитик городской службы обращений. Пиши по-русски, коротко и по делу, для руководителя хокимията. Только факты из данных, без выдуманных цифр. 3–4 пункта: что горит сейчас, где системная проблема, кто срывает сроки, что сделать сегодня. Без вступлений и без markdown-заголовков; каждый пункт с новой строки, начинается с «• ».",
-        messages: [{ role: "user", content: facts }],
-      });
-      const t = res.content.find((b) => b.type === "text");
-      if (t && t.type === "text") return { text: t.text.trim(), source: "claude" };
-    } catch (e) {
-      console.error("[ai] digest failed:", e);
-    }
-  }
-  return { text: "", source: "rules" };
-}
-
-// ---------- rule-based fallback (works without an API key) ----------
-
-const KEYWORDS: Record<Category, string[]> = {
-  gas: ["gaz", "газ", "плит", "котёл", "котел"],
-  electricity: ["svet", "свет", "elektr", "электр", "kuchlanish", "напряж", "transformator", "трансформ", "rozetka", "розетк", "провод", "sim "],
-  water: ["suv", "вод", "quvur", "труб", "kran", "кран", "jo'mrak", "joʻmrak"],
-  heating: ["isitish", "отоплен", "batareya", "батаре", "issiq suv", "горяч"],
-  roads: ["chuqur", "ям", "yoʻl", "yo'l", "дорог", "асфальт", "trotuar", "тротуар", "svetofor", "светофор"],
-  waste: ["chiqindi", "мусор", "axlat", "konteyner", "контейнер", "свалк"],
-  lighting: ["chiroq", "фонар", "yoritish", "освещ", "qorongʻi", "qorong'i", "темн"],
-  housing: ["lift", "лифт", "tom ", "крыш", "podyezd", "подъезд", "xujmsh", "тсж", "подвал"],
-  other: [],
-};
-
-const URGENT = ["gaz hidi", "запах газа", "uchqun", "искр", "yorildi", "yorilgan", "прорыв", "прорвал", "kislorod", "кислород", "tishlab", "покусал", "yong'in", "yongʻin", "пожар", "yonib"];
-const HIGH = ["bola", "дет", "ребён", "ребен", "keksa", "пожил", "бабушк", "nogiron", "инвалид", "hafta", "недел", "oy ", "месяц"];
-
-function analyzeByRules(text: string): Analysis {
-  const t = ` ${text.toLowerCase()} `;
-  let best: Category = "other";
-  let score = 0;
-  for (const c of CATEGORY_IDS) {
-    const s = KEYWORDS[c].reduce((n, k) => n + (t.includes(k) ? 1 : 0), 0);
-    if (s > score) {
-      score = s;
-      best = c;
-    }
-  }
-  const priority: Priority = URGENT.some((k) => t.includes(k)) ? "urgent" : HIGH.some((k) => t.includes(k)) ? "high" : "normal";
-  return {
-    category: best,
-    priority,
-    title_uz: CATEGORIES[best].name.uz,
-    title_ru: CATEGORIES[best].name.ru,
-    summary: text.trim().slice(0, 240),
-    confidence: score === 0 ? 0.3 : Math.min(0.9, 0.5 + score * 0.15),
-    source: "rules",
-    reason: score === 0 ? "Ключевые слова не найдены, нужна ручная проверка" : "Определено по ключевым словам",
-  };
+  return { text: "", source: "rules", model: "rules/local" };
 }
