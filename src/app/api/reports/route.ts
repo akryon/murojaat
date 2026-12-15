@@ -1,42 +1,48 @@
 import { NextResponse } from "next/server";
-import { createReport } from "@/lib/queries";
-import { inUzbekistan } from "@/lib/domain";
+import { parseLang } from "@/lib/domain";
+import { intakeReport } from "@/lib/intake";
+import { checkRateLimit, clientIp } from "@/lib/rate-limit";
 
-// Plain JSON endpoint for submitting a report. Unlike a server action it does
-// not depend on the build that served the page, so a tab opened before a
-// redeploy (common in Telegram's in-app browser) can still submit.
 export const runtime = "nodejs";
 export const maxDuration = 60;
 
 export async function POST(req: Request) {
+  const ip = clientIp(req);
+  const rl = checkRateLimit("reports", ip, 10, 10 * 60_000);
+  if (!rl.ok) {
+    return NextResponse.json(
+      { ok: false, error: "rate_limit", retryAfterSec: rl.retryAfterSec },
+      { status: 429, headers: { "Retry-After": String(rl.retryAfterSec) } },
+    );
+  }
+
   let body: Record<string, unknown>;
   try {
     body = await req.json();
   } catch {
     return NextResponse.json({ ok: false, error: "bad_json" }, { status: 400 });
   }
-  const text = String(body.text ?? "").trim();
-  const lat = Number(body.lat);
-  const lng = Number(body.lng);
-  const lang = body.lang === "ru" ? "ru" : "uz";
-  if (text.length < 15 || text.length > 2000) return NextResponse.json({ ok: false, error: "text" }, { status: 422 });
-  if (!Number.isFinite(lat) || !Number.isFinite(lng) || !inUzbekistan(lat, lng))
-    return NextResponse.json({ ok: false, error: "place" }, { status: 422 });
-  const photoRaw = typeof body.photo === "string" ? body.photo : null;
-  const photo = photoRaw && photoRaw.startsWith("data:image/") && photoRaw.length < 3_000_000 ? photoRaw : null;
-  try {
-    const r = await createReport({
-      text,
-      lang,
-      lat,
-      lng,
-      address: String(body.address ?? "").trim().slice(0, 200) || null,
-      contact: String(body.contact ?? "").trim().slice(0, 80) || null,
-      photo,
-    });
-    return NextResponse.json({ ok: true, code: r.code });
-  } catch (e) {
-    console.error("[api/reports] failed:", e);
-    return NextResponse.json({ ok: false, error: "server" }, { status: 500 });
+
+  const res = await intakeReport({
+    channel: "web",
+    text: String(body.text ?? ""),
+    lat: Number(body.lat),
+    lng: Number(body.lng),
+    lang: parseLang(body.lang),
+    address: typeof body.address === "string" ? body.address : null,
+    contact: typeof body.contact === "string" ? body.contact : null,
+    photo: typeof body.photo === "string" ? body.photo : null,
+  });
+
+  if (!res.ok) {
+    return NextResponse.json({ ok: false, error: res.error, detail: res.detail }, { status: res.status });
   }
+
+  return NextResponse.json({
+    ok: true,
+    code: res.code,
+    issueId: res.issueId,
+    merged: res.merged,
+    reportCount: res.reportCount,
+  });
 }
