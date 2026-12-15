@@ -322,12 +322,13 @@ export function mirrorSetDigest(entry: StoredDigest): void {
 
 // ---------- Direct JSON Store operations (used when Postgres is unavailable) ----------
 
-export function jsonFindNearbyOpenCandidates(lat: number, lng: number, radiusM = 600) {
+export function jsonFindNearbyOpenCandidates(lat: number, lng: number, radiusM = 600, category?: Category) {
   const state = readMirror();
   return state.issues
     .filter(
       (i) =>
         OPEN_STATUSES.includes(i.status) &&
+        (!category || i.category === category) &&
         Math.abs(i.lat - lat) < 0.01 &&
         Math.abs(i.lng - lng) < 0.013,
     )
@@ -383,7 +384,9 @@ export function jsonCreateReport(input: {
   // Atomic check: only merge if target issue still exists AND is still OPEN
   const targetIssue =
     input.dupId != null
-      ? state.issues.find((x) => x.id === input.dupId && OPEN_STATUSES.includes(x.status))
+      ? state.issues.find(
+          (x) => x.id === input.dupId && OPEN_STATUSES.includes(x.status) && x.category === input.analysis.category,
+        )
       : undefined;
 
   let issueId: number;

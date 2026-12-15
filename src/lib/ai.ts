@@ -93,6 +93,8 @@ ${CATEGORY_GUIDE}
 
 const DUPLICATE_SYSTEM = `Ты объединяешь дубликаты обращений граждан в Республике Узбекистан.
 Дубликат — это та же самая физическая проблема в том же месте (та же авария, та же яма, тот же дом/подъезд). Похожая проблема в другом доме или на другой улице — НЕ дубликат.
+Проблемы разных служб или разных бытовых тем (интернет, транспорт, газ, свет, вода, отопление, мусор, дороги и т.д.) НИКОГДА не являются дубликатами, даже если поданы рядом: жалоба на интернет не дубликат жалобы на мусор, жалоба на газ не дубликат жалобы на свет.
+При малейшем сомнении верни {"issue_id": null}.
 Верни строго один JSON-объект: {"issue_id": <целое число id из списка кандидатов или null>}.`;
 
 const DIGEST_SYSTEM = `Ты аналитик службы обращений граждан Республики Узбекистан.
@@ -243,20 +245,22 @@ export async function findDuplicate(
   candidates: Candidate[],
   opts?: { overDailyLimit?: boolean },
 ): Promise<number | null> {
-  if (candidates.length === 0) return null;
+  // Only a problem of the same service can be a duplicate.
+  const sameCategory = candidates.filter((c) => c.category === a.category);
+  if (sameCategory.length === 0) return null;
   if (opts?.overDailyLimit) {
-    return findDuplicateByRules(a.category, candidates);
+    return findDuplicateByRules(a.category, sameCategory);
   }
 
   const models = parseModelList(process.env.AI_MODELS);
-  const list = candidates
+  const list = sameCategory
     .map((x) => `#${x.id} [${x.category}, ${Math.round(x.distance_m)} м] ${x.title_ru}. ${x.summary}`)
     .join("\n");
   const userText = `Новое обращение (${a.category}): "${text}"\n\nОткрытые проблемы рядом:\n${list}`;
 
   for (const spec of models) {
     if (spec.provider === "rules") {
-      return findDuplicateByRules(a.category, candidates);
+      return findDuplicateByRules(a.category, sameCategory);
     }
     if (!isProviderConfigured(spec.provider)) {
       continue;
@@ -282,8 +286,8 @@ export async function findDuplicate(
         }
         if (typeof id === "number" && Number.isInteger(id)) {
           aiCircuitBreaker.recordSuccess(spec.raw);
-          // Never accept a match of another category, whatever the model says.
-          return candidates.some((c) => c.id === id && c.category === a.category) ? id : null;
+          // Never accept a match outside the same-category list, whatever the model says.
+          return sameCategory.some((c) => c.id === id) ? id : null;
         }
       }
 
@@ -296,7 +300,7 @@ export async function findDuplicate(
     }
   }
 
-  return findDuplicateByRules(a.category, candidates);
+  return findDuplicateByRules(a.category, sameCategory);
 }
 
 export async function writeDigest(

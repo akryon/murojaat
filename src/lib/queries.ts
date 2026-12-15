@@ -430,6 +430,7 @@ export async function createReport(input: {
           select id, category, title_ru, summary, lat, lng
           from issues
           where status in ${client(OPEN_STATUSES)}
+            and category = ${analysis.category}
             and abs(lat - ${input.lat}) < 0.01 and abs(lng - ${input.lng}) < 0.013`;
         candidates = rows
           .map((c) => ({
@@ -447,7 +448,7 @@ export async function createReport(input: {
       }
     }
   } else {
-    candidates = jsonFindNearbyOpenCandidates(input.lat, input.lng, 600);
+    candidates = jsonFindNearbyOpenCandidates(input.lat, input.lng, 600, analysis.category);
   }
 
   // Only a problem of the same category can be a duplicate: a complaint about the
@@ -478,7 +479,7 @@ export async function createReport(input: {
                 // Atomic dedup check: only merge if issue is STILL open inside transaction
                 const [updated] = await tx<Issue[]>`
                   update issues set report_count = report_count + 1, updated_at = now()
-                  where id = ${dupId} and status in ${tx(OPEN_STATUSES)}
+                  where id = ${dupId} and status in ${tx(OPEN_STATUSES)} and category = ${analysis.category}
                   returning *`;
                 if (updated) {
                   merged = true;
