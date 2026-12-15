@@ -29,17 +29,19 @@ export function SupportButton({ id, count, labels }: { id: number; count: number
               localStorage.setItem(`sup-${id}`, "1");
             } catch {}
           } catch {
-            /* network error: leave the button active so the user can retry */
+            /* network error: keep active so the user can retry */
           }
         })
       }
       className={`mt-2.5 flex w-full items-center justify-center gap-1.5 rounded-lg px-3 py-2 text-[13px] font-semibold transition-colors ${
-        done ? "bg-tile-soft text-[#0b6b73]" : "bg-cobalt text-white hover:bg-cobalt-deep"
+        done
+          ? "border border-accent/30 bg-accent-soft text-accent"
+          : "bg-accent text-white hover:bg-accent-hover disabled:opacity-70"
       }`}
     >
       {done ? <Check className="h-3.5 w-3.5" /> : <ThumbsUp className="h-3.5 w-3.5" />}
       {done ? labels.done : labels.cta}
-      <span className="tnum opacity-80">· {n}</span>
+      <span className="font-mono text-[12px] tnum opacity-85">· {n}</span>
     </button>
   );
 }

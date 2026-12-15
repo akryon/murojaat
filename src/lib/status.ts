@@ -10,15 +10,15 @@ export function tone(status: string, due_at: Date | string): Tone {
 }
 
 export const TONE_HEX: Record<Tone, string> = {
-  open: "#d8940f",
-  overdue: "#c7363f",
-  resolved: "#0f8f9a",
-  closed: "#8a97aa",
+  open: "#d97706",
+  overdue: "#dc2626",
+  resolved: "#0f766e",
+  closed: "#64748b",
 };
 
 export const TONE_CLASS: Record<Tone, string> = {
-  open: "bg-saffron-soft text-[#8a5c00]",
-  overdue: "bg-pom-soft text-pom",
-  resolved: "bg-tile-soft text-[#0b6b73]",
-  closed: "bg-[#eef1f5] text-muted",
+  open: "bg-amber-soft text-amber",
+  overdue: "bg-crimson-soft text-crimson",
+  resolved: "bg-accent-soft text-accent",
+  closed: "bg-surface-2 text-muted",
 };

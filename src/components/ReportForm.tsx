@@ -1,35 +1,51 @@
 "use client";
 
-import { useEffect, useRef, useState, useTransition } from "react";
-import { Camera, LocateFixed, X, Loader2 } from "lucide-react";
-import { CityMap } from "@/components/map";
+import { useEffect, useRef, useState } from "react";
+import { Camera, LocateFixed, MapPin, X, Loader2 } from "lucide-react";
+import { CityMap, type FlyTarget } from "@/components/map";
 import { compressImage as compress } from "@/lib/compress";
-import { AiOverlay } from "@/components/AiOverlay";
-import { REGIONS } from "@/lib/domain";
+import { REGION_SELECTORS, nearestDistrict, pickLang, placeLabel, type Lang } from "@/lib/domain";
 
 type Labels = Record<
-  | "f_region" | "f_region_fergana" | "f_text" | "f_text_ph" | "f_text_hint" | "f_place" | "f_place_hint" | "f_locate" | "f_address" | "f_address_ph"
-  | "f_photo" | "f_photo_add" | "f_photo_remove" | "f_contact" | "f_contact_hint" | "f_optional" | "f_send"
-  | "f_sending" | "f_err_text" | "f_err_place" | "f_err_server" | "f_err_geo"
-  | "ai_title" | "ai_s1" | "ai_s2" | "ai_s3" | "ai_s4",
+  | "f_text"
+  | "f_text_ph"
+  | "f_text_hint"
+  | "f_place"
+  | "f_place_hint"
+  | "f_region"
+  | "f_detected_place"
+  | "f_locate"
+  | "f_address"
+  | "f_address_ph"
+  | "f_photo"
+  | "f_photo_add"
+  | "f_photo_remove"
+  | "f_contact"
+  | "f_contact_hint"
+  | "f_optional"
+  | "f_send"
+  | "f_sending"
+  | "f_err_text"
+  | "f_err_place"
+  | "f_err_rate"
+  | "f_err_server"
+  | "f_err_geo",
   string
 >;
 
-export function ReportForm({ lang, L }: { lang: "uz" | "ru"; L: Labels }) {
+export function ReportForm({ lang, L }: { lang: Lang; L: Labels }) {
   const [text, setText] = useState("");
+  const [regionId, setRegionId] = useState<string>(REGION_SELECTORS[0].id);
   const [pick, setPick] = useState<[number, number] | null>(null);
-  const [fly, setFly] = useState<[number, number] | null>(null);
-  const [flyZoom, setFlyZoom] = useState<number | undefined>(undefined);
+  const [fly, setFly] = useState<FlyTarget | null>(null);
   const [address, setAddress] = useState("");
   const [contact, setContact] = useState("");
   const [photo, setPhoto] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [locating, setLocating] = useState(false);
-  const [pending, start] = useTransition();
-  const [analysing, setAnalysing] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
 
-  // Keep a draft so nothing is lost if the page has to be reloaded.
   useEffect(() => {
     try {
       const d = JSON.parse(localStorage.getItem("mj-draft") || "{}");
@@ -38,21 +54,30 @@ export function ReportForm({ lang, L }: { lang: "uz" | "ru"; L: Labels }) {
       if (d.contact) setContact(d.contact);
     } catch {}
   }, []);
+
   useEffect(() => {
     try {
       localStorage.setItem("mj-draft", JSON.stringify({ text, address, contact }));
     } catch {}
   }, [text, address, contact]);
 
+  function selectRegion(id: string) {
+    setRegionId(id);
+    const r = REGION_SELECTORS.find((item) => item.id === id);
+    if (r) {
+      setFly({ lat: r.lat, lng: r.lng, zoom: r.zoom ?? 12 });
+    }
+  }
+
   function locate() {
     if (!navigator.geolocation) return setError(L.f_err_geo);
     setLocating(true);
     navigator.geolocation.getCurrentPosition(
       (p) => {
-        const ll: [number, number] = [p.coords.latitude, p.coords.longitude];
-        setPick(ll);
-        setFlyZoom(undefined);
-        setFly(ll);
+        const lat = p.coords.latitude;
+        const lng = p.coords.longitude;
+        setPick([lat, lng]);
+        setFly({ lat, lng, zoom: 15 });
         setLocating(false);
         setError(null);
       },
@@ -64,54 +89,70 @@ export function ReportForm({ lang, L }: { lang: "uz" | "ru"; L: Labels }) {
     );
   }
 
-  function submit(e: React.FormEvent) {
+  async function submit(e: React.FormEvent) {
     e.preventDefault();
+    if (submitting) return;
     if (text.trim().length < 15) return setError(L.f_err_text);
     if (!pick) return setError(L.f_err_place);
     setError(null);
-    setAnalysing(true);
-    start(async () => {
-      try {
-        // Let the steps play for at least ~2.4s so the analysis is readable.
-        const send = async () => {
-          const res = await fetch("/api/reports", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ text, lat: pick[0], lng: pick[1], address, contact, photo, lang }),
-          });
-          return (await res.json()) as { ok: boolean; code?: string; error?: string };
-        };
-        const [r] = await Promise.all([send(), new Promise((res) => setTimeout(res, 2400))]);
-        if (r?.ok) {
-          try {
-            localStorage.removeItem("mj-draft");
-          } catch {}
-          // Full navigation: works even if the site was redeployed meanwhile.
-          window.location.assign(`/track/${r.code}?new=1`);
-        }
-        else {
-          setAnalysing(false);
-          setError(r?.error === "text" ? L.f_err_text : r?.error === "place" ? L.f_err_place : L.f_err_server);
-        }
-      } catch {
-        // Network drop or the site was updated while this page was open.
-        setAnalysing(false);
-        setError(L.f_err_server);
+    setSubmitting(true);
+
+    try {
+      const res = await fetch("/api/reports", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ text, lat: pick[0], lng: pick[1], address, contact, photo, lang }),
+      });
+
+      if (res.status === 429) {
+        setSubmitting(false);
+        setError(L.f_err_rate);
+        return;
       }
-    });
+
+      const r = (await res.json()) as { ok: boolean; code?: string; error?: string };
+      if (r?.ok && r.code) {
+        try {
+          localStorage.removeItem("mj-draft");
+        } catch {}
+        window.location.assign(`/track/${r.code}?new=1`);
+        return;
+      }
+
+      setSubmitting(false);
+      setError(
+        r?.error === "text"
+          ? L.f_err_text
+          : r?.error === "place"
+            ? L.f_err_place
+            : r?.error === "rate_limit"
+              ? L.f_err_rate
+              : L.f_err_server,
+      );
+    } catch {
+      setSubmitting(false);
+      setError(L.f_err_server);
+    }
   }
 
-  const label = "block text-[15px] font-semibold text-ink";
+  const detectedPlace = pick ? placeLabel(nearestDistrict(pick[0], pick[1]), lang) : null;
+
+  const label = "block text-[14px] font-semibold text-ink";
   const input =
-    "mt-2 w-full rounded-xl border border-line bg-card px-4 py-3 text-[15px] text-ink placeholder:text-[#9aa6b8] focus:border-cobalt focus:outline-none focus:ring-4 focus:ring-cobalt/10";
+    "mt-1.5 w-full rounded-xl border border-line bg-surface-2 px-3.5 py-2.5 text-[14.5px] text-ink placeholder:text-muted/75 focus:border-accent focus:bg-surface focus:outline-none focus:ring-2 focus:ring-accent/15";
 
   return (
-    <>
-    {analysing && <AiOverlay title={L.ai_title} steps={[L.ai_s1, L.ai_s2, L.ai_s3, L.ai_s4]} />}
-    <form onSubmit={submit} className="mt-8 grid gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)]" noValidate>
-      <div className="space-y-6">
+    <form onSubmit={submit} className="mt-6 grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)]" noValidate>
+      <div className="space-y-5 rounded-xl border border-line bg-surface p-5 sm:p-6">
         <div>
-          <label htmlFor="text" className={label}>{L.f_text}</label>
+          <div className="flex items-baseline justify-between gap-2">
+            <label htmlFor="text" className={label}>
+              {L.f_text}
+            </label>
+            <span className={`font-mono text-[12px] tnum ${text.length > 1900 ? "text-amber" : "text-muted"}`}>
+              {text.length} / 2000
+            </span>
+          </div>
           <textarea
             id="text"
             rows={6}
@@ -121,14 +162,21 @@ export function ReportForm({ lang, L }: { lang: "uz" | "ru"; L: Labels }) {
             maxLength={2000}
             className={`${input} resize-y leading-relaxed`}
           />
-          <p className="mt-1.5 text-[13px] text-muted">{L.f_text_hint}</p>
+          <p className="mt-1.5 text-[12.5px] text-muted">{L.f_text_hint}</p>
         </div>
 
         <div>
           <label htmlFor="address" className={label}>
             {L.f_address} <span className="font-normal text-muted">({L.f_optional})</span>
           </label>
-          <input id="address" value={address} onChange={(e) => setAddress(e.target.value)} placeholder={L.f_address_ph} className={input} />
+          <input
+            id="address"
+            value={address}
+            onChange={(e) => setAddress(e.target.value)}
+            placeholder={L.f_address_ph}
+            maxLength={200}
+            className={input}
+          />
         </div>
 
         <div>
@@ -152,10 +200,14 @@ export function ReportForm({ lang, L }: { lang: "uz" | "ru"; L: Labels }) {
             }}
           />
           {photo ? (
-            <div className="mt-2 flex items-center gap-4">
+            <div className="mt-2 flex items-center gap-4 rounded-xl border border-line bg-surface-2 p-2.5">
               {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={photo} alt="" className="h-24 w-32 rounded-xl object-cover" />
-              <button type="button" onClick={() => setPhoto(null)} className="flex items-center gap-1.5 text-[14px] text-ink-2 hover:text-pom">
+              <img src={photo} alt="" className="h-20 w-28 rounded-lg object-cover" />
+              <button
+                type="button"
+                onClick={() => setPhoto(null)}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-line bg-surface px-3 py-1.5 text-[13px] font-medium text-ink-2 hover:border-crimson hover:text-crimson"
+              >
                 <X className="h-4 w-4" /> {L.f_photo_remove}
               </button>
             </div>
@@ -163,9 +215,9 @@ export function ReportForm({ lang, L }: { lang: "uz" | "ru"; L: Labels }) {
             <button
               type="button"
               onClick={() => fileRef.current?.click()}
-              className="mt-2 flex w-full items-center justify-center gap-2 rounded-xl border border-dashed border-[#c3ccd8] bg-card py-5 text-[14px] font-medium text-ink-2 hover:border-cobalt hover:text-cobalt"
+              className="mt-1.5 flex w-full items-center justify-center gap-2 rounded-xl border border-dashed border-line bg-surface-2 py-4 text-[13.5px] font-medium text-ink-2 transition-colors hover:border-accent hover:text-accent"
             >
-              <Camera className="h-5 w-5" /> {L.f_photo_add}
+              <Camera className="h-4.5 w-4.5" /> {L.f_photo_add}
             </button>
           )}
         </div>
@@ -174,71 +226,88 @@ export function ReportForm({ lang, L }: { lang: "uz" | "ru"; L: Labels }) {
           <label htmlFor="contact" className={label}>
             {L.f_contact} <span className="font-normal text-muted">({L.f_optional})</span>
           </label>
-          <input id="contact" value={contact} onChange={(e) => setContact(e.target.value)} placeholder="+998 __ ___ __ __" className={input} />
-          <p className="mt-1.5 text-[13px] text-muted">{L.f_contact_hint}</p>
+          <input
+            id="contact"
+            value={contact}
+            onChange={(e) => setContact(e.target.value)}
+            placeholder="+998 __ ___ __ __"
+            maxLength={80}
+            className={input}
+          />
+          <p className="mt-1.5 text-[12.5px] text-muted">{L.f_contact_hint}</p>
         </div>
       </div>
 
-      <div className="flex flex-col">
-        <div className="flex items-end justify-between gap-3">
+      <div className="flex flex-col rounded-xl border border-line bg-surface p-5 sm:p-6">
+        <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
             <span className={label}>{L.f_place}</span>
-            <p className="mt-1 text-[13px] text-muted">{L.f_place_hint}</p>
+            <p className="mt-0.5 text-[12.5px] text-muted">{L.f_place_hint}</p>
           </div>
           <button
             type="button"
             onClick={locate}
-            className="flex shrink-0 items-center gap-1.5 rounded-lg border border-line bg-card px-3 py-2 text-[13px] font-medium text-ink hover:border-cobalt hover:text-cobalt"
+            className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-line bg-surface-2 px-3 py-1.5 text-[13px] font-medium text-ink transition-colors hover:border-accent hover:text-accent"
           >
             {locating ? <Loader2 className="h-4 w-4 animate-spin" /> : <LocateFixed className="h-4 w-4" />}
             {L.f_locate}
           </button>
         </div>
-        <select
-          aria-label={L.f_region}
-          defaultValue="fargona"
-          onChange={(e) => {
-            const r = REGIONS.find((x) => x.id === e.target.value);
-            setFlyZoom(12);
-            setFly(r ? [r.lat, r.lng] : [40.386, 71.786]);
-          }}
-          className="mt-3 w-full rounded-xl border border-line bg-card px-3.5 py-2.5 text-[14px] text-ink focus:border-cobalt focus:outline-none focus:ring-4 focus:ring-cobalt/10"
-        >
-          <option value="fargona">{L.f_region}: {L.f_region_fergana}</option>
-          {REGIONS.map((r) => (
-            <option key={r.id} value={r.id}>{L.f_region}: {r.name[lang]}</option>
-          ))}
-        </select>
+
+        <div className="mt-3 flex flex-wrap items-center gap-2">
+          <label htmlFor="region-select" className="text-[13px] font-medium text-ink-2">
+            {L.f_region}
+          </label>
+          <select
+            id="region-select"
+            value={regionId}
+            onChange={(e) => selectRegion(e.target.value)}
+            className="min-w-[200px] flex-1 rounded-lg border border-line bg-surface-2 px-3 py-1.5 text-[13.5px] text-ink focus:border-accent focus:outline-none sm:flex-none"
+          >
+            {REGION_SELECTORS.map((r) => (
+              <option key={r.id} value={r.id}>
+                {pickLang(r.name, lang)}
+              </option>
+            ))}
+          </select>
+        </div>
+
         <div
-          className={`mt-3 h-[340px] overflow-hidden rounded-2xl border lg:h-auto lg:min-h-[420px] lg:flex-1 ${
-            error === L.f_err_place ? "border-pom" : "border-line"
+          className={`mt-3 h-[340px] overflow-hidden rounded-xl border lg:h-auto lg:min-h-[380px] lg:flex-1 ${
+            error === L.f_err_place ? "border-crimson" : "border-line"
           }`}
         >
-          <CityMap zoom={13} center={[40.386, 71.786]} pick={pick} flyTo={fly} flyZoom={flyZoom} onPick={(lat, lng) => setPick([lat, lng])} />
+          <CityMap zoom={12} center={[40.386, 71.786]} pick={pick} flyTo={fly} onPick={(lat, lng) => setPick([lat, lng])} />
         </div>
-        {pick && (
-          <p className="mt-2 text-[13px] text-muted tnum">
-            {pick[0].toFixed(5)}, {pick[1].toFixed(5)}
-          </p>
+
+        {pick && detectedPlace && (
+          <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-accent/25 bg-accent-soft px-3 py-2 text-[13px]">
+            <span className="inline-flex items-center gap-1.5 font-medium text-accent">
+              <MapPin className="h-3.5 w-3.5 shrink-0" />
+              {detectedPlace}
+            </span>
+            <span className="font-mono text-[12px] text-muted tnum">
+              {pick[0].toFixed(5)}, {pick[1].toFixed(5)}
+            </span>
+          </div>
         )}
 
-        <div className="mt-6">
+        <div className="mt-5">
           {error && (
-            <p role="alert" className="mb-3 rounded-xl bg-pom-soft px-4 py-3 text-[14px] text-pom">
+            <p role="alert" className="mb-3 rounded-lg border border-crimson/25 bg-crimson-soft px-3.5 py-2.5 text-[13.5px] font-medium text-crimson">
               {error}
             </p>
           )}
           <button
             type="submit"
-            disabled={pending}
-            className="flex w-full items-center justify-center gap-2 rounded-xl bg-cobalt px-6 py-4 text-[16px] font-semibold text-white shadow-[0_6px_20px_-6px_rgb(30_79_216/0.6)] transition-colors hover:bg-cobalt-deep disabled:opacity-80"
+            disabled={submitting}
+            className="flex w-full items-center justify-center gap-2 rounded-xl bg-accent px-5 py-3.5 text-[15px] font-semibold text-white transition-colors hover:bg-accent-hover disabled:opacity-75"
           >
-            {pending && <Loader2 className="h-5 w-5 animate-spin" />}
-            {pending ? L.f_sending : L.f_send}
+            {submitting && <Loader2 className="h-4.5 w-4.5 animate-spin" />}
+            {submitting ? L.f_sending : L.f_send}
           </button>
         </div>
       </div>
     </form>
-    </>
   );
 }

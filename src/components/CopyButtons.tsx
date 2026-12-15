@@ -11,7 +11,6 @@ export function CopyButtons({ code, labels }: { code: string; labels: { code: st
     try {
       await navigator.clipboard.writeText(text);
     } catch {
-      // Older browsers: fall back to a temporary text field.
       const el = document.createElement("textarea");
       el.value = text;
       document.body.appendChild(el);
@@ -23,16 +22,19 @@ export function CopyButtons({ code, labels }: { code: string; labels: { code: st
     setTimeout(() => setDone(null), 2000);
   }
 
-  const btn =
-    "flex items-center gap-2 rounded-xl px-4 py-2.5 text-[14px] font-semibold transition-colors";
+  const btn = "inline-flex items-center gap-2 rounded-lg px-3.5 py-2 text-[13.5px] font-medium transition-colors";
   return (
-    <div className="mt-5 flex flex-wrap gap-2" aria-live="polite">
-      <button type="button" onClick={() => copy("code")} className={`${btn} bg-white text-ink hover:bg-cobalt-soft`}>
-        {done === "code" ? <Check className="h-4 w-4 text-tile" /> : <Copy className="h-4 w-4" />}
+    <div className="mt-4 flex flex-wrap gap-2" aria-live="polite">
+      <button type="button" onClick={() => copy("code")} className={`${btn} bg-accent text-white hover:bg-accent-hover`}>
+        {done === "code" ? <Check className="h-4 w-4" /> : <Copy className="h-4 w-4" />}
         {done === "code" ? labels.copied : labels.code}
       </button>
-      <button type="button" onClick={() => copy("link")} className={`${btn} border border-white/25 text-white hover:bg-white/10`}>
-        {done === "link" ? <Check className="h-4 w-4 text-[#7fe0e7]" /> : <Link2 className="h-4 w-4" />}
+      <button
+        type="button"
+        onClick={() => copy("link")}
+        className={`${btn} border border-line bg-surface-2 text-ink hover:border-accent hover:text-accent`}
+      >
+        {done === "link" ? <Check className="h-4 w-4 text-accent" /> : <Link2 className="h-4 w-4" />}
         {done === "link" ? labels.copied : labels.link}
       </button>
     </div>

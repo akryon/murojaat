@@ -1,10 +1,38 @@
-// Core vocabulary of the product: districts, categories, agencies, statuses.
-// Kept in one place so the AI classifier, the seed and the UI all agree.
+// Core vocabulary of the product: All-Uzbekistan geography (Fergana pilot + 13 regions),
+// categories, agencies, statuses, channels, and roles.
+// Kept in one place so the AI classifier, the seed, storage, and the UI all agree.
 
-export type Lang = "uz" | "ru";
-export type L = Record<Lang, string>;
+import { toNewUzbekLatin } from "./uz-script";
 
-// Fergana region: the pilot, broken down to cities and districts.
+export type Lang = "uz" | "uz_new" | "ru";
+export type L = { uz: string; ru: string };
+
+export function parseLang(raw: unknown): Lang {
+  if (raw === "ru") return "ru";
+  if (raw === "uz_new") return "uz_new";
+  return "uz";
+}
+
+export function pickLang(l: L, lang: Lang): string {
+  if (lang === "ru") return l.ru;
+  if (lang === "uz_new") return toNewUzbekLatin(l.uz);
+  return l.uz;
+}
+
+export function formatIssueTitle(issue: { title_uz: string; title_ru: string }, lang: Lang): string {
+  if (lang === "ru") return issue.title_ru;
+  if (lang === "uz_new") return toNewUzbekLatin(issue.title_uz);
+  return issue.title_uz;
+}
+
+export type DistrictEntry = {
+  readonly id: string;
+  readonly name: L;
+  readonly lat: number;
+  readonly lng: number;
+  readonly city: boolean;
+};
+
 export const FERGANA_DISTRICTS = [
   { id: "fargona-sh", name: { uz: "Fargʻona shahri", ru: "г. Фергана" }, lat: 40.386, lng: 71.786, city: true },
   { id: "margilon-sh", name: { uz: "Margʻilon shahri", ru: "г. Маргилан" }, lat: 40.471, lng: 71.724, city: true },
@@ -27,62 +55,107 @@ export const FERGANA_DISTRICTS = [
   { id: "yozyovon", name: { uz: "Yozyovon tumani", ru: "Язъяванский р-н" }, lat: 40.66, lng: 71.68, city: false },
 ] as const;
 
-// The rest of Uzbekistan, one entry per region (Tashkent city on its own).
-export const REGIONS = [
-  { id: "toshkent-sh", name: { uz: "Toshkent shahri", ru: "г. Ташкент" }, lat: 41.311, lng: 69.279, city: true },
-  { id: "toshkent-v", name: { uz: "Toshkent viloyati", ru: "Ташкентская обл." }, lat: 41.04, lng: 69.36, city: false },
-  { id: "andijon", name: { uz: "Andijon viloyati", ru: "Андижанская обл." }, lat: 40.783, lng: 72.344, city: false },
-  { id: "namangan", name: { uz: "Namangan viloyati", ru: "Наманганская обл." }, lat: 40.998, lng: 71.672, city: false },
-  { id: "sirdaryo", name: { uz: "Sirdaryo viloyati", ru: "Сырдарьинская обл." }, lat: 40.49, lng: 68.78, city: false },
-  { id: "jizzax", name: { uz: "Jizzax viloyati", ru: "Джизакская обл." }, lat: 40.116, lng: 67.842, city: false },
-  { id: "samarqand", name: { uz: "Samarqand viloyati", ru: "Самаркандская обл." }, lat: 39.654, lng: 66.96, city: false },
-  { id: "qashqadaryo", name: { uz: "Qashqadaryo viloyati", ru: "Кашкадарьинская обл." }, lat: 38.86, lng: 65.79, city: false },
-  { id: "surxondaryo", name: { uz: "Surxondaryo viloyati", ru: "Сурхандарьинская обл." }, lat: 37.224, lng: 67.278, city: false },
-  { id: "buxoro", name: { uz: "Buxoro viloyati", ru: "Бухарская обл." }, lat: 39.768, lng: 64.421, city: false },
-  { id: "navoiy", name: { uz: "Navoiy viloyati", ru: "Навоийская обл." }, lat: 40.1, lng: 65.37, city: false },
-  { id: "xorazm", name: { uz: "Xorazm viloyati", ru: "Хорезмская обл." }, lat: 41.55, lng: 60.63, city: false },
-  { id: "qoraqalpogiston", name: { uz: "Qoraqalpogʻiston Respublikasi", ru: "Республика Каракалпакстан" }, lat: 42.46, lng: 59.6, city: false },
+export const OTHER_REGIONS = [
+  { id: "toshkent-sh", name: { uz: "Toshkent shahri", ru: "г. Ташкент" }, lat: 41.2995, lng: 69.2401, city: true },
+  { id: "toshkent-v", name: { uz: "Toshkent viloyati", ru: "Ташкентская обл." }, lat: 41.03, lng: 69.36, city: false },
+  { id: "andijon", name: { uz: "Andijon viloyati", ru: "Андижанская обл." }, lat: 40.7821, lng: 72.3442, city: false },
+  { id: "namangan", name: { uz: "Namangan viloyati", ru: "Наманганская обл." }, lat: 40.9983, lng: 71.6726, city: false },
+  { id: "sirdaryo", name: { uz: "Sirdaryo viloyati", ru: "Сырдарьинская обл." }, lat: 40.4897, lng: 68.7842, city: false },
+  { id: "jizzax", name: { uz: "Jizzax viloyati", ru: "Джизакская обл." }, lat: 40.1158, lng: 67.8422, city: false },
+  { id: "samarqand", name: { uz: "Samarqand viloyati", ru: "Самаркандская обл." }, lat: 39.6542, lng: 66.9597, city: false },
+  { id: "qashqadaryo", name: { uz: "Qashqadaryo viloyati", ru: "Кашкадарьинская обл." }, lat: 38.8606, lng: 65.7891, city: false },
+  { id: "surxondaryo", name: { uz: "Surxondaryo viloyati", ru: "Сурхандарьинская обл." }, lat: 37.2242, lng: 67.2783, city: false },
+  { id: "buxoro", name: { uz: "Buxoro viloyati", ru: "Бухарская обл." }, lat: 39.7747, lng: 64.4286, city: false },
+  { id: "navoiy", name: { uz: "Navoiy viloyati", ru: "Навоийская обл." }, lat: 40.0844, lng: 65.3792, city: false },
+  { id: "xorazm", name: { uz: "Xorazm viloyati", ru: "Хорезмская обл." }, lat: 41.55, lng: 60.6333, city: false },
+  { id: "qoraqalpogiston", name: { uz: "Qoraqalpogʻiston Respublikasi", ru: "Республика Каракалпакстан" }, lat: 42.4531, lng: 59.6103, city: false },
 ] as const;
 
-export const DISTRICTS = [...FERGANA_DISTRICTS, ...REGIONS] as const;
+export const DISTRICTS = [...FERGANA_DISTRICTS, ...OTHER_REGIONS] as const;
 
+export type FerganaDistrictId = (typeof FERGANA_DISTRICTS)[number]["id"];
+export type OtherRegionId = (typeof OTHER_REGIONS)[number]["id"];
 export type DistrictId = (typeof DISTRICTS)[number]["id"];
 
-// Extra reference points so a click anywhere in a large region lands in the
-// right one (a single centre per region misplaces towns far from the capital).
-const ANCHORS: [DistrictId, number, number][] = [
-  ...DISTRICTS.map((d) => [d.id, d.lat, d.lng] as [DistrictId, number, number]),
-  ["toshkent-sh", 41.35, 69.2], ["toshkent-sh", 41.28, 69.35], ["toshkent-sh", 41.33, 69.33],
-  ["toshkent-v", 41.47, 69.58], ["toshkent-v", 41.02, 70.14], ["toshkent-v", 40.85, 69.6], ["toshkent-v", 41.11, 69.05],
-  ["toshkent-v", 40.22, 69.27], ["toshkent-v", 41.29, 69.68], ["toshkent-v", 41.65, 70.0], ["toshkent-v", 41.56, 69.86],
-  ["andijon", 40.64, 72.24], ["andijon", 40.8, 73.0], ["andijon", 40.71, 72.06], ["andijon", 40.9, 72.6],
-  ["namangan", 41.0, 71.24], ["namangan", 40.87, 71.11], ["namangan", 41.08, 71.92], ["namangan", 41.07, 71.82], ["namangan", 41.2, 71.5],
-  ["sirdaryo", 40.27, 68.82], ["sirdaryo", 40.22, 69.13], ["sirdaryo", 40.84, 68.66],
-  ["jizzax", 39.96, 68.4], ["jizzax", 40.52, 68.04], ["jizzax", 40.6, 67.6], ["jizzax", 40.65, 66.9],
-  ["samarqand", 39.9, 66.26], ["samarqand", 39.4, 67.24], ["samarqand", 39.97, 66.49], ["samarqand", 39.76, 67.27], ["samarqand", 39.55, 66.6],
-  ["qashqadaryo", 39.06, 66.83], ["qashqadaryo", 39.12, 66.88], ["qashqadaryo", 38.62, 66.25], ["qashqadaryo", 39.25, 65.15],
-  ["qashqadaryo", 39.04, 65.58], ["qashqadaryo", 38.35, 66.5],
-  ["surxondaryo", 38.27, 67.9], ["surxondaryo", 37.67, 67.0], ["surxondaryo", 38.0, 67.79], ["surxondaryo", 38.2, 67.2],
-  ["buxoro", 40.1, 64.68], ["buxoro", 39.72, 64.55], ["buxoro", 39.5, 63.85], ["buxoro", 40.13, 63.45],
-  ["navoiy", 41.57, 64.2], ["navoiy", 42.15, 63.55], ["navoiy", 40.56, 65.69], ["navoiy", 40.28, 65.15], ["navoiy", 41.2, 65.0],
-  ["xorazm", 41.38, 60.36], ["xorazm", 41.47, 60.78], ["xorazm", 41.84, 60.39], ["xorazm", 41.32, 61.07],
-  ["qoraqalpogiston", 41.69, 60.75], ["qoraqalpogiston", 41.55, 61.0], ["qoraqalpogiston", 43.05, 58.84], ["qoraqalpogiston", 43.77, 59.02],
-  ["qoraqalpogiston", 42.93, 59.77], ["qoraqalpogiston", 42.4, 59.45], ["qoraqalpogiston", 44.0, 57.0], ["qoraqalpogiston", 42.0, 57.5],
+const FERGANA_ID_SET = new Set<string>(FERGANA_DISTRICTS.map((d) => d.id));
+
+export function isFerganaDistrict(id: string): boolean {
+  return FERGANA_ID_SET.has(id);
+}
+
+export const REGION_SELECTORS = [
+  { id: "fergana", name: { uz: "Fargʻona viloyati", ru: "Ферганская обл." }, lat: 40.386, lng: 71.786, zoom: 12 },
+  ...OTHER_REGIONS.map((r) => ({ id: r.id, name: r.name, lat: r.lat, lng: r.lng, zoom: 12 })),
+] as const;
+
+export type RegionAnchor = {
+  readonly id: DistrictId;
+  readonly label: string;
+  readonly lat: number;
+  readonly lng: number;
+};
+
+export const REGION_ANCHORS: readonly RegionAnchor[] = [
+  ...FERGANA_DISTRICTS.map((d) => ({ id: d.id as DistrictId, label: d.name.uz, lat: d.lat, lng: d.lng })),
+  ...OTHER_REGIONS.map((r) => ({ id: r.id as DistrictId, label: r.name.uz, lat: r.lat, lng: r.lng })),
+  // Tashkent City sub-anchors
+  { id: "toshkent-sh", label: "Sergeli", lat: 41.226, lng: 69.216 },
+  { id: "toshkent-sh", label: "Yunusobod", lat: 41.366, lng: 69.289 },
+  { id: "toshkent-sh", label: "Chilonzor", lat: 41.275, lng: 69.203 },
+  { id: "toshkent-sh", label: "Mirzo Ulugʻbek", lat: 41.338, lng: 69.334 },
+  // Tashkent Region cities
+  { id: "toshkent-v", label: "Chirchiq", lat: 41.4689, lng: 69.5822 },
+  { id: "toshkent-v", label: "Angren", lat: 41.0167, lng: 70.1436 },
+  { id: "toshkent-v", label: "Olmaliq", lat: 40.8447, lng: 69.5983 },
+  { id: "toshkent-v", label: "Bekobod", lat: 40.2208, lng: 69.2697 },
+  { id: "toshkent-v", label: "Yangiyoʻl", lat: 41.112, lng: 69.0471 },
+  { id: "toshkent-v", label: "Gʻazalkent", lat: 41.558, lng: 69.77 },
+  // Andijan Region cities
+  { id: "andijon", label: "Asaka", lat: 40.6417, lng: 72.2389 },
+  { id: "andijon", label: "Shahrixon", lat: 40.7133, lng: 72.0569 },
+  { id: "andijon", label: "Xonobod", lat: 40.803, lng: 73.001 },
+  // Namangan Region cities
+  { id: "namangan", label: "Chust", lat: 41.0033, lng: 71.2378 },
+  { id: "namangan", label: "Pop", lat: 40.8736, lng: 71.1089 },
+  { id: "namangan", label: "Uchqoʻrgʻon", lat: 41.113, lng: 72.079 },
+  // Sirdaryo Region cities
+  { id: "sirdaryo", label: "Yangiyer", lat: 40.275, lng: 68.8225 },
+  { id: "sirdaryo", label: "Sirdaryo sh.", lat: 40.8436, lng: 68.6617 },
+  // Jizzax Region cities
+  { id: "jizzax", label: "Zomin", lat: 39.9606, lng: 68.3958 },
+  { id: "jizzax", label: "Gʻallaorol", lat: 40.024, lng: 67.596 },
+  // Samarkand Region cities
+  { id: "samarqand", label: "Urgut", lat: 39.4022, lng: 67.2431 },
+  { id: "samarqand", label: "Kattaqoʻrgʻon", lat: 39.8989, lng: 66.2561 },
+  { id: "samarqand", label: "Bulungʻur", lat: 39.7647, lng: 67.2714 },
+  // Kashkadarya Region cities
+  { id: "qashqadaryo", label: "Shahrisabz", lat: 39.0578, lng: 66.8342 },
+  { id: "qashqadaryo", label: "Gʻuzor", lat: 38.6208, lng: 66.2481 },
+  { id: "qashqadaryo", label: "Muborak", lat: 39.2553, lng: 65.1528 },
+  // Surkhandarya Region cities
+  { id: "surxondaryo", label: "Denov", lat: 38.2675, lng: 67.8989 },
+  { id: "surxondaryo", label: "Boysun", lat: 38.2061, lng: 67.1986 },
+  { id: "surxondaryo", label: "Sherobod", lat: 37.6736, lng: 67.0156 },
+  // Bukhara Region cities
+  { id: "buxoro", label: "Kogon", lat: 39.7228, lng: 64.5517 },
+  { id: "buxoro", label: "Gʻijduvon", lat: 40.1, lng: 64.6833 },
+  { id: "buxoro", label: "Qorakoʻl", lat: 39.5067, lng: 63.8483 },
+  // Navoiy Region cities
+  { id: "navoiy", label: "Zarafshon", lat: 41.5764, lng: 64.2056 },
+  { id: "navoiy", label: "Uchquduq", lat: 42.1567, lng: 63.5556 },
+  { id: "navoiy", label: "Nurota", lat: 40.5614, lng: 65.6886 },
+  // Khorezm Region cities
+  { id: "xorazm", label: "Xiva", lat: 41.3783, lng: 60.3639 },
+  { id: "xorazm", label: "Hazorasp", lat: 41.3194, lng: 61.0742 },
+  { id: "xorazm", label: "Xonqa", lat: 41.4689, lng: 60.7767 },
+  // Republic of Karakalpakstan cities
+  { id: "qoraqalpogiston", label: "Beruniy", lat: 41.6911, lng: 60.7525 },
+  { id: "qoraqalpogiston", label: "Qoʻngʻirot", lat: 43.0425, lng: 58.8503 },
+  { id: "qoraqalpogiston", label: "Moʻynoq", lat: 43.7683, lng: 59.0214 },
+  { id: "qoraqalpogiston", label: "Toʻrtkoʻl", lat: 41.55, lng: 61.0 },
+  { id: "qoraqalpogiston", label: "Chimboy", lat: 42.9333, lng: 59.7833 },
+  { id: "qoraqalpogiston", label: "Xoʻjayli", lat: 42.4004, lng: 59.4504 },
 ];
-
-// Rough bounding box of Uzbekistan: reports outside it are refused.
-export function inUzbekistan(lat: number, lng: number) {
-  return lat >= 37.1 && lat <= 45.6 && lng >= 55.9 && lng <= 73.2;
-}
-
-export const isFergana = (id: string) => FERGANA_DISTRICTS.some((d) => d.id === id);
-
-// Full place name for the AI and for summaries, e.g. "Кувинский р-н, Ферганская область".
-export function placeLabel(id: string, lang: Lang = "ru") {
-  const name = districtName(id, lang);
-  if (!isFergana(id)) return name;
-  return `${name}, ${lang === "ru" ? "Ферганская область" : "Fargʻona viloyati"}`;
-}
 
 export const CATEGORIES = {
   electricity: {
@@ -147,6 +220,18 @@ export type Status = keyof typeof STATUSES;
 export const STATUS_FLOW: Status[] = ["new", "assigned", "in_progress", "resolved"];
 export const OPEN_STATUSES: Status[] = ["new", "assigned", "in_progress"];
 
+export const ALLOWED_TRANSITIONS: Record<Status, Status[]> = {
+  new: ["assigned", "in_progress", "rejected"],
+  assigned: ["in_progress", "resolved", "rejected"],
+  in_progress: ["resolved", "rejected"],
+  resolved: ["in_progress"],
+  rejected: ["new"],
+};
+
+export function canTransition(from: Status, to: Status): boolean {
+  return ALLOWED_TRANSITIONS[from]?.includes(to) ?? false;
+}
+
 export type Priority = "urgent" | "high" | "normal";
 export const PRIORITIES: Record<Priority, L> = {
   urgent: { uz: "Shoshilinch", ru: "Срочно" },
@@ -154,26 +239,61 @@ export const PRIORITIES: Record<Priority, L> = {
   normal: { uz: "Oddiy", ru: "Обычный" },
 };
 
-export function districtName(id: string, lang: Lang) {
-  return DISTRICTS.find((d) => d.id === id)?.name[lang] ?? id;
+export const CHANNELS = ["web", "telegram", "voice"] as const;
+export type Channel = (typeof CHANNELS)[number];
+
+export const ROLES = ["dispatcher", "leader", "admin"] as const;
+export type Role = (typeof ROLES)[number];
+
+export function districtName(id: string, lang: Lang): string {
+  const found = DISTRICTS.find((d) => d.id === id);
+  return found ? pickLang(found.name, lang) : id;
+}
+
+export function placeLabel(id: string, lang: Lang): string {
+  const name = districtName(id, lang);
+  if (isFerganaDistrict(id)) {
+    const baseUz = `${districtName(id, "uz")}, Fargʻona viloyati`;
+    const baseRu = `${districtName(id, "ru")}, Ферганская область`;
+    return pickLang({ uz: baseUz, ru: baseRu }, lang);
+  }
+  return name;
+}
+
+export function isWithinUzbekistan(lat: number, lng: number): boolean {
+  if (!Number.isFinite(lat) || !Number.isFinite(lng)) return false;
+  return lat >= 37.1 && lat <= 45.6 && lng >= 55.9 && lng <= 73.2;
 }
 
 export function nearestDistrict(lat: number, lng: number): DistrictId {
-  let best: DistrictId = DISTRICTS[0].id;
+  let best: DistrictId = FERGANA_DISTRICTS[0].id;
   let bestD = Infinity;
-  const k = Math.cos((lat * Math.PI) / 180);
-  for (const [id, alat, alng] of ANCHORS) {
-    const dd = (alat - lat) ** 2 + ((alng - lng) * k) ** 2;
+  const cosLat = Math.cos((lat * Math.PI) / 180);
+  for (const a of REGION_ANCHORS) {
+    const dLat = a.lat - lat;
+    const dLng = (a.lng - lng) * cosLat;
+    const dd = dLat * dLat + dLng * dLng;
     if (dd < bestD) {
       bestD = dd;
-      best = id;
+      best = a.id;
     }
   }
   return best;
 }
 
+export function haversineMeters(lat1: number, lng1: number, lat2: number, lng2: number): number {
+  const R = 6_371_000;
+  const toRad = (deg: number) => (deg * Math.PI) / 180;
+  const dLat = toRad(lat2 - lat1);
+  const dLng = toRad(lng2 - lng1);
+  const a =
+    Math.sin(dLat / 2) ** 2 +
+    Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLng / 2) ** 2;
+  return R * 2 * Math.asin(Math.min(1, Math.sqrt(a)));
+}
+
 // SLA hours are shortened for urgent issues and for issues many people report.
-export function slaHours(category: Category, priority: Priority) {
+export function slaHours(category: Category, priority: Priority): number {
   const base = CATEGORIES[category].sla;
   if (priority === "urgent") return Math.min(base, 12);
   if (priority === "high") return Math.max(12, Math.round(base * 0.6));

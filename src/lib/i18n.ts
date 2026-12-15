@@ -1,139 +1,172 @@
-import type { Lang } from "./domain";
+import { pickLang, type Lang } from "./domain";
+import { toNewUzbekLatin } from "./uz-script";
 
 const dict = {
   nav_submit: { uz: "Murojaat yuborish", ru: "Подать обращение" },
   nav_track: { uz: "Holatini bilish", ru: "Узнать статус" },
   nav_map: { uz: "Shahar xaritasi", ru: "Карта города" },
-  nav_admin: { uz: "Idoralar uchun", ru: "Для госорганов" },
+  nav_admin: { uz: "Idoralar uchun", ru: "Для служб" },
+  region_badge: { uz: "Oʻzbekiston · Fargʻona", ru: "Узбекистан · Фергана" },
   demo_note: {
     uz: "Bu MVP. Xarita va statistikadagi maʼlumotlar namoyish uchun yaratilgan demo-maʼlumotlar, haqiqiy statistika emas.",
     ru: "Это MVP. Данные на карте и в статистике — демонстрационные, созданы для показа и не являются реальной статистикой.",
   },
 
+  theme_dark: { uz: "Tungi rejim", ru: "Тёмная тема" },
+  theme_light: { uz: "Kunduzgi rejim", ru: "Светлая тема" },
+
   hero_title: {
-    uz: "Muammo haqida yozing. Kim hal qilayotganini va qachon hal boʻlganini koʻrasiz.",
-    ru: "Напишите о проблеме. Вы увидите, кто её решает и когда решил.",
+    uz: "Muammo haqida yozing — kim hal qilayotgani va muddati ochiq koʻrinadi.",
+    ru: "Напишите о проблеме — видно, кто её решает и в какой срок.",
   },
   hero_lead: {
-    uz: "Svet, suv, chiqindi, chuqur yoʻl yoki ishlamayotgan lift. Oʻz soʻzlaringiz bilan yozing — sunʼiy intellekt murojaatni kerakli idoraga yuboradi, bir xil shikoyatlarni birlashtiradi va muddatni nazorat qiladi.",
-    ru: "Свет, вода, мусор, яма на дороге или сломанный лифт. Напишите своими словами — ИИ передаст обращение нужной службе, объединит одинаковые жалобы и проследит за сроком.",
+    uz: "Elektr, suv, gaz, chiqindi yoki yoʻl. Oʻz soʻzlaringiz bilan yozing — tizim masʼul idorani aniqlaydi, bir xil shikoyatlarni birlashtiradi va muddatni nazorat qiladi.",
+    ru: "Свет, вода, газ, мусор или дорога. Опишите своими словами — система определит ответственную службу, объединит повторные жалобы и проконтролирует срок.",
   },
-  hero_cta: { uz: "Murojaat yuborish", ru: "Подать обращение" },
-  hero_cta2: { uz: "Shahar xaritasini ochish", ru: "Открыть карту города" },
-  hero_map_caption: { uz: "Fargʻona viloyati: ochiq va hal qilingan muammolar", ru: "Ферганская область: открытые и решённые проблемы" },
+  hero_cta: { uz: "1 daqiqada yuborish", ru: "Подать за 1 минуту" },
+  hero_cta2: { uz: "Toʻliq xarita", ru: "Открыть карту" },
+  hero_track_label: { uz: "Kodingiz bormi? Holatini tekshiring", ru: "Есть код? Проверьте статус" },
+  hero_track_ph: { uz: "MJ-XXXXXX", ru: "MJ-XXXXXX" },
+  hero_track_btn: { uz: "Topish", ru: "Найти" },
+  hero_map_caption: { uz: "Fargʻona viloyati: jonli muammolar xaritasi", ru: "Ферганская область: карта обращений" },
 
-  stat_reports: { uz: "murojaat", ru: "обращений" },
-  stat_issues: { uz: "alohida muammo", ru: "отдельных проблем" },
-  stat_resolved: { uz: "hal qilingan", ru: "решено" },
-  stat_overdue: { uz: "muddati oʻtgan", ru: "просрочено" },
+  stat_reports: { uz: "Jami murojaatlar", ru: "Всего обращений" },
+  stat_in_work: { uz: "Ishlanmoqda", ru: "В работе" },
+  stat_issues: { uz: "Alohida muammo", ru: "Отдельных проблем" },
+  stat_resolved: { uz: "Hal qilingan", ru: "Решено" },
+  stat_overdue: { uz: "Muddati oʻtgan", ru: "Просрочено" },
 
   how_title: { uz: "Murojaat qanday yoʻl bosadi", ru: "Путь обращения" },
   how_1_t: { uz: "Oʻz soʻzlaringiz bilan yozasiz", ru: "Вы пишете своими словами" },
   how_1_d: {
-    uz: "Oʻzbekcha yoki ruscha, xatolar bilan ham boʻladi. Xaritada joyni belgilaysiz, xohlasangiz rasm qoʻshasiz.",
-    ru: "По-узбекски или по-русски, можно с ошибками. Отмечаете место на карте, при желании добавляете фото.",
+    uz: "Oʻzbekcha yoki ruscha, erkin matnda. Xaritada joyni belgilaysiz, xohlasangiz rasm qoʻshasiz.",
+    ru: "По-узбекски или по-русски, в свободной форме. Отмечаете место на карте и при желании добавляете фото.",
   },
-  how_2_t: { uz: "SI masʼulni aniqlaydi", ru: "ИИ находит ответственного" },
+  how_2_t: { uz: "SI masʼul idorani aniqlaydi", ru: "ИИ определяет службу" },
   how_2_d: {
-    uz: "Toifa, masʼul idora va shoshilinchlik avtomatik aniqlanadi. Shu joydagi bir xil shikoyatlar bitta muammoga birlashadi.",
-    ru: "Категория, ответственная служба и срочность определяются автоматически. Одинаковые жалобы с одного места сливаются в одну проблему.",
+    uz: "Toifa, masʼul idora va ustuvorlik avtomatik aniqlanadi. Shu joydagi bir xil shikoyatlar bitta muammoga birlashadi.",
+    ru: "Категория, служба и срочность определяются автоматически. Повторные жалобы с одного места сливаются в одну задачу.",
   },
   how_3_t: { uz: "Idora muddat ichida ishlaydi", ru: "Служба работает в срок" },
   how_3_d: {
-    uz: "Har bir muammoning muddati bor. Muddat oʻtsa, rahbariyat buni darhol koʻradi.",
-    ru: "У каждой проблемы есть срок. Если он сорван, руководство видит это сразу.",
+    uz: "Har bir muammoning aniq muddati bor. Muddat oʻtsa, hokimlik nazoratiga oʻtadi.",
+    ru: "У каждой задачи есть строгий SLA-срок. При просрочке сигнал уходит на контроль хокимията.",
   },
   how_4_t: { uz: "Siz natijani tasdiqlaysiz", ru: "Вы подтверждаете результат" },
   how_4_d: {
-    uz: "Muammo yopilganda siz baho berasiz. Agar hal qilinmagan boʻlsa, u qayta ochiladi.",
-    ru: "Когда проблему закрывают, вы ставите оценку. Если не решено — она открывается снова.",
+    uz: "Idora «keyin» rasmini yuklaydi, siz esa baho berasiz. 1–2 baho muammoni qayta ochadi.",
+    ru: "Служба прикладывает фото «после», а вы ставите оценку. Оценка 1–2 открывает задачу повторно.",
   },
 
   why_title: { uz: "Nega bitta muammo — bitta topshiriq", ru: "Почему одна проблема — одна задача" },
   why_text: {
-    uz: "Bir chuqur haqida 40 kishi yozsa, idoraga 40 ta alohida xat emas, 40 kishi tasdiqlagan bitta topshiriq keladi. Shikoyat qancha koʻp boʻlsa, ustuvorlik shuncha yuqori.",
-    ru: "Если о яме написали 40 человек, служба получает не 40 отдельных писем, а одну задачу с весом 40. Чем больше людей, тем выше приоритет.",
+    uz: "Bir chuqur haqida 40 kishi yozsa, idoraga 40 ta alohida xat emas, 40 kishi tasdiqlagan bitta topshiriq keladi. Tasdiqlar qancha koʻp boʻlsa, ustuvorlik shuncha yuqori.",
+    ru: "Если о яме написали 40 человек, служба получает не 40 разрозненных писем, а одну задачу с весом 40. Чем больше подтверждений, тем выше приоритет.",
   },
   why_merged: { uz: "takroriy shikoyat birlashtirildi", ru: "повторных жалоб объединено" },
 
   districts_title: { uz: "Shahar va tumanlar reytingi", ru: "Рейтинг городов и районов" },
   districts_lead: {
-    uz: "Muammolarning qancha qismi hal qilingani va muddati oʻtganlar soni boʻyicha.",
+    uz: "Hal qilingan muammolar ulushi va muddati oʻtganlar soni boʻyicha.",
     ru: "По доле решённых проблем и числу просроченных.",
   },
+  districts_more: { uz: "yana {n} ta tuman", ru: "ещё {n} районов" },
 
-  agency_title: { uz: "Idoralar uchun boshqaruv paneli", ru: "Панель управления для госорганов" },
+  agency_title: { uz: "Idoralar uchun boshqaruv paneli", ru: "Панель управления для служб" },
   agency_text: {
-    uz: "Navbat ustuvorlik va muddat boʻyicha saralangan, tumanlar va idoralar boʻyicha tahlil, SI kunlik xulosasi.",
-    ru: "Очередь, отсортированная по срочности и сроку, аналитика по районам и службам, ежедневная сводка от ИИ.",
+    uz: "Navbat ustuvorlik va muddat boʻyicha saralangan, tumanlar va idoralar tahlili, kunlik SI xulosasi.",
+    ru: "Очередь по приоритету и срокам SLA, аналитика по районам и службам, ежедневная сводка ИИ.",
   },
-  agency_cta: { uz: "Demo panelni ochish", ru: "Открыть демо-панель" },
+  agency_cta: { uz: "Boshqaruv panelini ochish", ru: "Открыть панель служб" },
 
   // submit
   submit_title: { uz: "Yangi murojaat", ru: "Новое обращение" },
   submit_lead: {
-    uz: "Nima boʻlganini yozing va joyni xaritada belgilang. Qaysi idoraga yuborishni oʻzimiz aniqlaymiz.",
-    ru: "Опишите, что случилось, и отметьте место на карте. Куда отправить — определим сами.",
+    uz: "Nima boʻlganini yozing va joyni xaritada belgilang. Qaysi idoraga yuborishni tizim oʻzi aniqlaydi.",
+    ru: "Опишите, что случилось, и отметьте точку на карте. Ответственную службу определим автоматически.",
   },
   f_text: { uz: "Nima boʻldi?", ru: "Что случилось?" },
   f_text_ph: {
     uz: "Masalan: uyimiz oldidagi chiqindi konteynerlari bir haftadan beri olib ketilmagan, hid butun hovliga tarqalgan",
     ru: "Например: у нашего дома уже неделю не вывозят мусор, запах на весь двор",
   },
-  f_text_hint: { uz: "Qachondan beri, kimga taʼsir qilyapti — shuni yozsangiz, tezroq ishlanadi.", ru: "Укажите, с какого времени и кого это затрагивает — так решат быстрее." },
+  f_text_hint: {
+    uz: "Qachondan beri va kimga taʼsir qilyapti — shuni yozsangiz, tezroq ishlanadi.",
+    ru: "Укажите, как давно и кого затрагивает — так задачу обработают быстрее.",
+  },
   f_place: { uz: "Qayerda?", ru: "Где?" },
-  f_region: { uz: "Hudud", ru: "Регион" },
-  f_region_fergana: { uz: "Fargʻona viloyati", ru: "Ферганская обл." },
-  f_place_hint: { uz: "Xaritani bosing yoki joylashuvimni aniqlang.", ru: "Нажмите на карту или определите моё местоположение." },
-  f_locate: { uz: "Joylashuvimni aniqlash", ru: "Определить местоположение" },
+  f_place_hint: { uz: "Xaritani bosing yoki joylashuvimni aniqlang.", ru: "Нажмите на карту или определите местоположение." },
+  f_region: { uz: "Hudud:", ru: "Регион:" },
+  f_detected_place: { uz: "Aniqlangan joy", ru: "Место" },
+  f_locate: { uz: "Joylashuvim", ru: "Моё местоположение" },
   f_address: { uz: "Manzil yoki moʻljal", ru: "Адрес или ориентир" },
   f_address_ph: { uz: "Masalan: Fargʻona, Al-Fargʻoniy koʻchasi, 14-uy", ru: "Например: Фергана, ул. Аль-Фергани, дом 14" },
   f_photo: { uz: "Rasm", ru: "Фото" },
   f_photo_add: { uz: "Rasm qoʻshish", ru: "Добавить фото" },
   f_photo_remove: { uz: "Olib tashlash", ru: "Убрать" },
   f_contact: { uz: "Telefon yoki Telegram", ru: "Телефон или Telegram" },
-  f_contact_hint: { uz: "Ixtiyoriy. Faqat idora aniqlik kiritishi uchun koʻrinadi.", ru: "Необязательно. Видно только службе, если нужно уточнить." },
+  f_contact_hint: {
+    uz: "Ixtiyoriy. Faqat idora aniqlik kiritishi uchun koʻrinadi.",
+    ru: "Необязательно. Видно только службе для уточнения деталей.",
+  },
   f_optional: { uz: "ixtiyoriy", ru: "необязательно" },
   f_send: { uz: "Murojaatni yuborish", ru: "Отправить обращение" },
-  f_sending: { uz: "SI murojaatni tahlil qilmoqda…", ru: "ИИ разбирает обращение…" },
-  ai_title: { uz: "SI murojaatni tahlil qilmoqda", ru: "ИИ разбирает обращение" },
-  ai_s1: { uz: "Matn oʻqilmoqda", ru: "Читаю текст" },
-  ai_s2: { uz: "Toifa va masʼul idora aniqlanmoqda", ru: "Определяю категорию и службу" },
-  ai_s3: { uz: "Yaqin atrofdagi oʻxshash shikoyatlar tekshirilmoqda", ru: "Ищу похожие жалобы рядом" },
-  ai_s4: { uz: "Ustuvorlik va muddat belgilanmoqda", ru: "Ставлю приоритет и срок" },
+  f_sending: { uz: "Yuborilmoqda va tahlil qilinmoqda…", ru: "Отправляем и определяем службу…" },
   f_err_text: { uz: "Muammoni kamida 15 ta belgida tasvirlab bering.", ru: "Опишите проблему хотя бы в 15 символах." },
-  f_err_place: { uz: "Joyni xaritada belgilang (Oʻzbekiston hududida).", ru: "Отметьте место на карте (в пределах Узбекистана)." },
-  f_err_server: { uz: "Murojaat yuborilmadi. Internetni tekshiring, sahifani yangilang va qayta yuboring — yozganlaringiz saqlanib qoladi.", ru: "Обращение не отправлено. Проверьте интернет, обновите страницу и отправьте снова — текст сохранится." },
-  f_err_geo: { uz: "Joylashuvni aniqlab boʻlmadi. Xaritada qoʻlda belgilang.", ru: "Не удалось определить местоположение. Отметьте место на карте вручную." },
+  f_err_place: {
+    uz: "Joyni xaritada belgilang (Oʻzbekiston hududida).",
+    ru: "Отметьте место на карте (в пределах Узбекистана).",
+  },
+  f_err_rate: {
+    uz: "Juda koʻp soʻrov yuborildi. Bir daqiqadan soʻng qayta urinib koʻring.",
+    ru: "Слишком много запросов. Повторите попытку через минуту.",
+  },
+  f_err_server: {
+    uz: "Murojaat yuborilmadi. Internetni tekshiring va qayta yuboring — yozganlaringiz saqlanib qoladi.",
+    ru: "Обращение не отправлено. Проверьте соединение и попробуйте снова — текст сохранён.",
+  },
+  f_err_geo: {
+    uz: "Joylashuvni aniqlab boʻlmadi. Xaritada qoʻlda belgilang.",
+    ru: "Не удалось определить местоположение. Отметьте точку на карте вручную.",
+  },
 
   // track
   track_title: { uz: "Murojaat holati", ru: "Статус обращения" },
   track_lead: { uz: "Murojaat yuborilganda berilgan kodni kiriting.", ru: "Введите код, который вы получили при отправке." },
   track_code: { uz: "Murojaat kodi", ru: "Код обращения" },
   track_find: { uz: "Holatini koʻrish", ru: "Показать статус" },
-  track_notfound: { uz: "Bunday kod topilmadi. Kodni tekshiring: u MJ- bilan boshlanadi.", ru: "Такой код не найден. Проверьте код: он начинается с MJ-." },
-  track_try: { uz: "Demo uchun sinab koʻring:", ru: "Для демо попробуйте:" },
+  track_notfound: {
+    uz: "Bunday kod topilmadi. Kodni tekshiring: u MJ- bilan boshlanadi.",
+    ru: "Такой код не найден. Проверьте код: он начинается с MJ-.",
+  },
+  track_try: { uz: "Namuna uchun kodlar:", ru: "Примеры для проверки:" },
   sent_title: { uz: "Murojaat qabul qilindi", ru: "Обращение принято" },
-  sent_code: { uz: "Kodni saqlab qoʻying, u orqali holatni kuzatasiz", ru: "Сохраните код, по нему вы будете следить за статусом" },
+  sent_code: { uz: "Kodni saqlab qoʻying — u orqali holatni istalgan vaqtda kuzatasiz", ru: "Сохраните код — по нему вы сможете следить за статусом" },
+  qr_label: { uz: "Tezkor kirish uchun QR-kod", ru: "QR-код страницы статуса" },
   copy_code: { uz: "Kodni nusxalash", ru: "Скопировать код" },
   copy_link: { uz: "Havolani nusxalash", ru: "Скопировать ссылку" },
   copied: { uz: "Nusxalandi", ru: "Скопировано" },
   sent_where: {
-    uz: "Holatni bilish uchun saytning «Holatini bilish» boʻlimiga shu kodni kiriting. Yoki havolani saqlab qoʻying — u holat sahifasini darhol ochadi.",
-    ru: "Чтобы узнать статус, введите этот код в разделе «Узнать статус» на сайте. Или сохраните ссылку — она сразу открывает страницу статуса.",
+    uz: "Holatni bilish uchun «Holatini bilish» boʻlimiga shu kodni kiriting yoki QR-kodni skanerlang.",
+    ru: "Чтобы узнать статус, введите код в разделе «Узнать статус» или отсканируйте QR-код.",
   },
   sent_merged: {
     uz: "Bu joyda xuddi shu muammo haqida avval ham yozishgan. Murojaatingiz unga qoʻshildi — endi uni {n} kishi tasdiqlaydi.",
     ru: "Об этой же проблеме здесь уже писали. Ваше обращение присоединено к ней — теперь её подтверждают {n} человек.",
   },
   sent_new: { uz: "Bu yangi muammo. U masʼul idoraga yuborildi.", ru: "Это новая проблема. Она передана ответственной службе." },
-  ai_read: { uz: "SI qanday tushundi", ru: "Как это понял ИИ" },
+  ai_read: { uz: "Avtomatik tasnif natijasi", ru: "Результат разбора" },
   ai_category: { uz: "Toifa", ru: "Категория" },
   ai_agency: { uz: "Masʼul idora", ru: "Ответственная служба" },
   ai_priority: { uz: "Ustuvorlik", ru: "Приоритет" },
   ai_deadline: { uz: "Hal qilish muddati", ru: "Срок решения" },
-  ai_rules: { uz: "Kalit soʻzlar boʻyicha aniqlandi", ru: "Определено по ключевым словам" },
-  ai_claude: { uz: "Claude tomonidan tahlil qilindi", ru: "Разобрано Claude" },
+  ai_source_label: { uz: "Model", ru: "Модель" },
+  ai_rules: { uz: "rules/local", ru: "rules/local" },
+  ai_claude: { uz: "anthropic/claude", ru: "anthropic/claude" },
+  needs_review_note: {
+    uz: "Murojaat dispetcher tekshiruviga belgilandi — toifa va ustuvorlik qoʻshimcha tasdiqlanadi.",
+    ru: "Обращение отмечено для проверки диспетчером — категория и приоритет будут дополнительно подтверждены.",
+  },
   people_confirm: { uz: "kishi tasdiqlagan", ru: "чел. подтвердили" },
   history: { uz: "Tarix", ru: "История" },
   your_report: { uz: "Sizning murojaatingiz", ru: "Ваше обращение" },
@@ -153,27 +186,35 @@ const dict = {
   feed_resolved: { uz: "Hal qilindi", ru: "Решено" },
   feed_escalated: { uz: "Hokimlikka yuborildi", ru: "Передано в хокимият" },
   feed_support: { uz: "Fuqaro qoʻllab-quvvatladi", ru: "Житель поддержал" },
-  ago_min: { uz: "daqiqa oldin", ru: "мин назад" },
+  ago_min: { uz: "daq oldin", ru: "мин назад" },
   ago_h: { uz: "soat oldin", ru: "ч назад" },
   ago_d: { uz: "kun oldin", ru: "дн назад" },
   just_now: { uz: "hozirgina", ru: "только что" },
   rate_title: { uz: "Muammo haqiqatan hal qilindimi?", ru: "Проблема действительно решена?" },
-  rate_lead: { uz: "Bahoingiz idora reytingiga taʼsir qiladi. 1–2 baho muammoni qayta ochadi.", ru: "Ваша оценка влияет на рейтинг службы. Оценка 1–2 откроет проблему заново." },
-  rate_comment: { uz: "Izoh", ru: "Комментарий" },
+  rate_lead: {
+    uz: "Bahoingiz idora reytingiga taʼsir qiladi. 1–2 baho muammoni qayta ochadi.",
+    ru: "Ваша оценка влияет на рейтинг службы. Оценка 1–2 откроет проблему заново.",
+  },
+  rate_comment: { uz: "Izoh (ixtiyoriy)", ru: "Комментарий (необязательно)" },
   rate_send: { uz: "Bahoni yuborish", ru: "Отправить оценку" },
   rate_done: { uz: "Baho yuborildi. Rahmat!", ru: "Оценка отправлена. Спасибо!" },
+  rate_err_already: { uz: "Siz bu murojaatni allaqachon baholagansiz.", ru: "Вы уже оценили это обращение." },
+  rate_err_open: {
+    uz: "Muammo hali hal qilinmagan — bahoni faqat yopilgandan soʻng berish mumkin.",
+    ru: "Проблема ещё не решена — оценку можно поставить только после закрытия.",
+  },
   rated: { uz: "Sizning bahoingiz", ru: "Ваша оценка" },
   new_report: { uz: "Yana murojaat yuborish", ru: "Подать ещё одно обращение" },
 
   // map
   map_title: { uz: "Shahar xaritasi", ru: "Карта города" },
   map_lead: {
-    uz: "Har bir nuqta — bitta muammo. Kimga qancha shikoyat kelgani va qanchasi hal qilingani hammaga ochiq.",
-    ru: "Каждая точка — одна проблема. Сколько жалоб и сколько из них решено — видно всем.",
+    uz: "Har bir nuqta — bitta muammo. Qancha shikoyat kelgani va qanchasi hal qilingani hammaga ochiq.",
+    ru: "Каждая точка — одна проблема. Сколько жалоб и сколько из них решено — открыто для всех.",
   },
-  legend_open: { uz: "Ochiq", ru: "Открыта" },
-  legend_overdue: { uz: "Muddati oʻtgan", ru: "Просрочена" },
-  legend_resolved: { uz: "Hal qilingan", ru: "Решена" },
+  legend_open: { uz: "Ochiq", ru: "Открытые" },
+  legend_overdue: { uz: "Muddati oʻtgan", ru: "Просрочено" },
+  legend_resolved: { uz: "Hal qilingan", ru: "Решено" },
   filter_all: { uz: "Hammasi", ru: "Все" },
   col_district: { uz: "Shahar / tuman", ru: "Город / район" },
   col_resolved: { uz: "Hal qilingan", ru: "Решено" },
@@ -190,7 +231,7 @@ export type Key = keyof typeof dict;
 
 export function t(lang: Lang) {
   return (k: Key, vars?: Record<string, string | number>) => {
-    let s: string = dict[k][lang];
+    let s: string = pickLang(dict[k], lang);
     if (vars) for (const [a, b] of Object.entries(vars)) s = s.replace(`{${a}}`, String(b));
     return s;
   };
@@ -198,15 +239,16 @@ export function t(lang: Lang) {
 
 export function fmtDate(d: Date | string, lang: Lang, withTime = true) {
   const date = typeof d === "string" ? new Date(d) : d;
-  return new Intl.DateTimeFormat(lang === "uz" ? "uz-Latn-UZ" : "ru-RU", {
+  const out = new Intl.DateTimeFormat(lang === "ru" ? "ru-RU" : "uz-Latn-UZ", {
     day: "numeric",
     month: "short",
     ...(withTime ? { hour: "2-digit", minute: "2-digit" } : {}),
     timeZone: "Asia/Tashkent",
   }).format(date);
+  return lang === "uz_new" ? toNewUzbekLatin(out) : out;
 }
 
-export function fmtAgo(d: Date, lang: Lang) {
+export function fmtAgo(d: Date | string, lang: Lang) {
   const tt = t(lang);
   const m = Math.max(0, (Date.now() - new Date(d).getTime()) / 60_000);
   if (m < 1) return tt("just_now");

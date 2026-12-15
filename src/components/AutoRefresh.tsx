@@ -3,8 +3,8 @@
 import { useEffect } from "react";
 import { useRouter } from "next/navigation";
 
-// Keeps "live" sections fresh without a full reload.
-export function AutoRefresh({ every = 20000 }: { every?: number }) {
+// Keeps live sections gently fresh without disrupting reading.
+export function AutoRefresh({ every = 60000 }: { every?: number }) {
   const router = useRouter();
   useEffect(() => {
     const id = setInterval(() => {
