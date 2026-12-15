@@ -3,7 +3,8 @@
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { getSession, loginWithCredentials, logout } from "@/lib/auth";
-import { getIssue, reassignIssue, resetDemoData, setStatus } from "@/lib/queries";
+import { getIssue, reassignIssue, resetDemoData, setIssueVerification, setStatus } from "@/lib/queries";
+import { verifyResolutionPhoto } from "@/lib/verify-photo";
 import { allowedNext } from "@/lib/roles";
 import { isDemoSeedEnabled } from "@/lib/demo";
 import {
@@ -86,6 +87,21 @@ export async function changeStatus(
           ? "transition"
           : res.error;
     return { ok: false, error: mapped };
+  }
+
+  if (status === "resolved" && cleanPhoto) {
+    try {
+      const beforePhoto = data.reports.find((r) => r.photo)?.photo ?? null;
+      const check = await verifyResolutionPhoto({
+        beforePhoto,
+        afterPhoto: cleanPhoto,
+        issueTitle: data.issue.title_ru,
+        category: data.issue.category as Category,
+      });
+      await setIssueVerification(id, check.verdict, check.note, check.verdict === "suspicious");
+    } catch (err) {
+      console.error("[admin/actions] photo verification failed:", err);
+    }
   }
 
   revalidatePath(`/admin/issues/${id}`);

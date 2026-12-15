@@ -36,6 +36,15 @@ export function noteText(note: string | null, lang: Lang): string | null {
     [/^Диспетчер подтвердил классификацию ИИ(?::\s*(.+))?$/, (m) =>
       `Dispetcher SI tasnifini tasdiqladi${m[1] ? `: ${m[1]}` : ""}`,
     ],
+    [/^ИИ-проверка фото «до\/после»: подтверждено(?: — ([\s\S]*))?$/, (m) =>
+      `SI foto-tekshiruvi («oldin/keyin»): tasdiqlandi${m[1] ? ` — ${m[1]}` : ""}`,
+    ],
+    [/^ИИ-проверка фото «до\/после»: требуется проверка(?: — ([\s\S]*))?$/, (m) =>
+      `SI foto-tekshiruvi («oldin/keyin»): qoʻshimcha tekshiruv talab etiladi${m[1] ? ` — ${m[1]}` : ""}`,
+    ],
+    [/^Автопроверка фото пропущена(?:\s*\(([\s\S]*)\))?$/, () =>
+      "Avtomatik foto-tekshiruv oʻtkazib yuborildi",
+    ],
   ];
   for (const [re, f] of rules) {
     const m = note.match(re);

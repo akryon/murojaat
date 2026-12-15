@@ -242,6 +242,17 @@ const dict = {
   a_agencies: { uz: "Idoralar intizomi", ru: "Дисциплина служб" },
   a_agency_col: { uz: "Idora", ru: "Служба" },
   a_ontime: { uz: "Oʻz vaqtida", ru: "В срок" },
+  secondary_agency: { uz: "Qoʻshimcha idora", ru: "Доп. служба" },
+  oneid_verified: { uz: "OneID ✓", ru: "OneID ✓" },
+  verify_ok: { uz: "Vision SI: tasdiqlandi", ru: "Vision ИИ: подтверждено" },
+  verify_warn: { uz: "Vision SI: shubhali foto", ru: "Vision ИИ: подозрительное фото" },
+  dispatch_route: { uz: "Brigada marshruti", ru: "Маршрут бригады" },
+  dispatch_saved: { uz: "tejam", ru: "экономия" },
+  intel_title: { uz: "Takroriy nuqsonlar va erta anomaliyalar", ru: "Повторные дефекты и ранние аномалии" },
+  intel_hotspots: { uz: "Takroriy muammo nuqtalari (≤150 m)", ru: "Повторные точки брака (≤150 м)" },
+  intel_anomalies: { uz: "24 soatlik anomaliya radari", ru: "Радар аномалий (24 ч)" },
+  intel_empty: { uz: "Hozircha takroriy nuqson yoki anomaliya aniqlanmadi.", ru: "Повторных дефектов и аномалий пока не зафиксировано." },
+  intel_times: { uz: "marta", ru: "раза" },
 
   outbox_title: {
     uz: "Eskalatsiyalar jurnali (Telegram / Outbox)",

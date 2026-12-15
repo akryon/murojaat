@@ -236,6 +236,7 @@ export function analyzeByRules(text: string, place?: string | null): Analysis {
 
   let best: Category = "other";
   let bestScore = 0;
+  let secondBest: Category | null = null;
   let secondBestScore = 0;
   let bestLabels: string[] = [];
 
@@ -251,11 +252,13 @@ export function analyzeByRules(text: string, place?: string | null): Analysis {
       }
     }
     if (score > bestScore) {
+      secondBest = best === "other" ? null : best;
       secondBestScore = bestScore;
       bestScore = score;
       best = cat;
       bestLabels = matched;
     } else if (score > secondBestScore) {
+      secondBest = cat;
       secondBestScore = score;
     }
   }
@@ -292,6 +295,7 @@ export function analyzeByRules(text: string, place?: string | null): Analysis {
 
   return {
     category: best,
+    secondary_category: secondBest && secondBestScore >= 2.4 && secondBest !== best ? secondBest : null,
     priority,
     title_uz: CATEGORIES[best].name.uz.slice(0, 80),
     title_ru: CATEGORIES[best].name.ru.slice(0, 80),

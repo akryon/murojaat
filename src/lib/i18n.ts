@@ -229,6 +229,17 @@ const dict = {
   hours: { uz: "soat", ru: "ч" },
   days: { uz: "kun", ru: "дн" },
   reports_n: { uz: "kishi", ru: "чел." },
+  f_oneid: {
+    uz: "OneID orqali tasdiqlash (341-qaror boʻyicha rasmiy maqom)",
+    ru: "Подтвердить через OneID (официальный статус по ПКМ №341)",
+  },
+  oneid_badge: { uz: "OneID tasdiqlangan", ru: "Подтверждено OneID" },
+  emergency_title: {
+    uz: "Favqulodda holat boʻlsa, darhol avariya xizmatiga qoʻngʻiroq qiling:",
+    ru: "При угрозе жизни или аварии немедленно позвоните в экстренную службу:",
+  },
+  verify_ok: { uz: "SI foto-tekshiruvi: tasdiqlandi", ru: "ИИ-проверка фото: подтверждено" },
+  verify_warn: { uz: "SI foto-tekshiruvi: qoʻshimcha tekshiruvda", ru: "ИИ-проверка фото: на проверке" },
 } as const;
 
 export type Key = keyof typeof dict;

@@ -53,10 +53,15 @@ alter table issues add column if not exists needs_review boolean not null defaul
 alter table issues add column if not exists ai_model text;
 alter table issues add column if not exists channel text not null default 'web';
 alter table issues add column if not exists after_media_id text;
+alter table issues add column if not exists secondary_category text;
+alter table issues add column if not exists verification_status text;
+alter table issues add column if not exists verification_note text;
 
 alter table reports add column if not exists channel text not null default 'web';
 alter table reports add column if not exists media_id text;
 alter table reports add column if not exists ai_model text;
+alter table reports add column if not exists verified_oneid boolean not null default false;
+alter table reports add column if not exists oneid_hash text;
 
 create table if not exists media (
   id text primary key,

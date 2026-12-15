@@ -19,6 +19,7 @@ import { analyzeByRules, findDuplicateByRules } from "./rules-classifier";
 
 export type Analysis = {
   category: Category;
+  secondary_category?: Category | null;
   priority: Priority;
   title_uz: string;
   title_ru: string;
@@ -82,7 +83,8 @@ ${CATEGORY_GUIDE}
 
 Верни строго один JSON-объект со всеми полями:
 {
-  "category": "<одно из: ${CATEGORY_IDS.join(" | ")}>",
+  "category": "<основная категория из: ${CATEGORY_IDS.join(" | ")}>",
+  "secondary_category": "<дополнительная категория из списка или null, ТОЛЬКО если в тексте явно указаны две разные службы, например отопление + домофон или газ + свет>",
   "priority": "urgent | high | normal",
   "title_uz": "<краткий заголовок на стандартной узбекской латинице (Oʻ, Gʻ, Sh, Ch), до 80 символов>",
   "title_ru": "<краткий заголовок на русском, до 80 символов>",
@@ -145,9 +147,18 @@ export function validateAnalysis(raw: unknown, model: string): Analysis | null {
   }
 
   const confidence = Math.round(Math.max(0, Math.min(1, confNum)) * 100) / 100;
+  const secondaryRaw = obj.secondary_category;
+  const secondary_category: Category | null =
+    typeof secondaryRaw === "string" &&
+    VALID_CATEGORIES.has(secondaryRaw) &&
+    secondaryRaw !== obj.category &&
+    secondaryRaw !== "other"
+      ? (secondaryRaw as Category)
+      : null;
 
   return {
     category: obj.category as Category,
+    secondary_category,
     priority: obj.priority as Priority,
     title_uz,
     title_ru,

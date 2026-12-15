@@ -22,6 +22,7 @@ type Labels = Record<
   | "f_photo_remove"
   | "f_contact"
   | "f_contact_hint"
+  | "f_oneid"
   | "f_optional"
   | "f_send"
   | "f_sending"
@@ -41,6 +42,7 @@ export function ReportForm({ lang, L }: { lang: Lang; L: Labels }) {
   const [fly, setFly] = useState<FlyTarget | null>(null);
   const [address, setAddress] = useState("");
   const [contact, setContact] = useState("");
+  const [verifiedOneId, setVerifiedOneId] = useState(false);
   const [photo, setPhoto] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [locating, setLocating] = useState(false);
@@ -103,7 +105,7 @@ export function ReportForm({ lang, L }: { lang: Lang; L: Labels }) {
       const res = await fetch("/api/reports", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ text, lat: pick[0], lng: pick[1], address, contact, photo, lang }),
+        body: JSON.stringify({ text, lat: pick[0], lng: pick[1], address, contact, photo, lang, verifiedOneId }),
       });
 
       if (res.status === 429) {
@@ -244,6 +246,15 @@ export function ReportForm({ lang, L }: { lang: Lang; L: Labels }) {
             className={`${input} ${error === L.f_err_contact ? "border-crimson" : ""}`}
           />
           <p className="mt-1.5 text-[12.5px] text-muted">{L.f_contact_hint}</p>
+          <label className="mt-3 flex cursor-pointer items-center gap-2.5 rounded-xl border border-line bg-surface-2 px-3 py-2.5 text-[13px] text-ink-2">
+            <input
+              type="checkbox"
+              checked={verifiedOneId}
+              onChange={(e) => setVerifiedOneId(e.target.checked)}
+              className="h-4 w-4 rounded border-line accent-accent"
+            />
+            <span>{L.f_oneid}</span>
+          </label>
         </div>
       </div>
 

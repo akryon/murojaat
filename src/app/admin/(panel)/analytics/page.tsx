@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { getSession } from "@/lib/auth";
-import { ArrowDownRight, ArrowUpRight, Minus, Send } from "lucide-react";
+import { AlertTriangle, ArrowDownRight, ArrowUpRight, Minus, Radar, Send } from "lucide-react";
 import { getLang } from "@/lib/lang";
 import { ta } from "@/lib/i18n-admin";
 import { fmtDate, fmtDuration } from "@/lib/i18n";
@@ -10,10 +10,12 @@ import {
   categoryStats,
   dailyVolume,
   districtStats,
+  listIssuesForIntelligence,
   listOutbox,
   type OutboxEntry,
 } from "@/lib/queries";
-import { CATEGORIES, pickLang, type Category } from "@/lib/domain";
+import { detectAnomalies, detectRecurringHotspots } from "@/lib/intelligence";
+import { CATEGORIES, districtName, formatIssueTitle, pickLang, type Category } from "@/lib/domain";
 import { VolumeChart } from "@/components/VolumeChart";
 import { DistrictTable } from "@/components/DistrictTable";
 
@@ -34,13 +36,17 @@ export default async function Analytics() {
   if ((await getSession())?.role === "agency") redirect("/admin/queue");
   const lang = await getLang();
   const t = ta(lang);
-  const [volume, cats, districts, agencies, outbox] = await Promise.all([
+  const [volume, cats, districts, agencies, outbox, allIssues] = await Promise.all([
     dailyVolume(30),
     categoryStats(),
     districtStats(),
     agencyDiscipline(),
     listOutbox(20),
+    listIssuesForIntelligence(),
   ]);
+
+  const hotspots = detectRecurringHotspots(allIssues);
+  const anomalies = detectAnomalies(allIssues);
 
   const maxReports = Math.max(...cats.map((c) => c.reports), 1);
   const agencyRows = agencies
@@ -162,6 +168,77 @@ export default async function Analytics() {
       <section>
         <h2 className="mb-3 text-[15.5px] font-semibold text-ink">{t("a_districts")}</h2>
         <DistrictTable rows={districts} lang={lang} />
+      </section>
+
+      <section className="rounded-xl border border-line bg-surface p-5 sm:p-6">
+        <h2 className="flex items-center gap-2 text-[15.5px] font-semibold text-ink">
+          <Radar className="h-4 w-4 text-accent" />
+          {t("intel_title")}
+        </h2>
+        {hotspots.length === 0 && anomalies.length === 0 ? (
+          <p className="mt-3 text-[13.5px] text-muted">{t("intel_empty")}</p>
+        ) : (
+          <div className="mt-4 grid gap-5 lg:grid-cols-2">
+            <div>
+              <div className="text-[12px] font-semibold uppercase tracking-wider text-muted">
+                {t("intel_hotspots")}
+              </div>
+              {hotspots.length === 0 ? (
+                <p className="mt-2 text-[13px] text-muted">—</p>
+              ) : (
+                <ul className="mt-2.5 divide-y divide-line">
+                  {hotspots.slice(0, 5).map((h) => (
+                    <li key={h.id} className="flex items-center justify-between gap-3 py-2.5 text-[13.5px]">
+                      <div className="min-w-0">
+                        <Link
+                          href={`/admin/issues/${h.issueIds[0]}`}
+                          className="block truncate font-medium text-ink hover:text-accent"
+                        >
+                          {formatIssueTitle({ title_uz: h.latestTitleUz, title_ru: h.latestTitleRu }, lang)}
+                        </Link>
+                        <span className="text-[12px] text-muted">
+                          {districtName(h.district, lang)} · {pickLang(CATEGORIES[h.category].name, lang)}
+                        </span>
+                      </div>
+                      <span className="shrink-0 rounded-md bg-amber-soft px-2 py-0.5 font-mono text-[12px] font-semibold text-amber tnum">
+                        {h.occurrences} {t("intel_times")}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+            <div>
+              <div className="text-[12px] font-semibold uppercase tracking-wider text-muted">
+                {t("intel_anomalies")}
+              </div>
+              {anomalies.length === 0 ? (
+                <p className="mt-2 text-[13px] text-muted">—</p>
+              ) : (
+                <ul className="mt-2.5 divide-y divide-line">
+                  {anomalies.slice(0, 5).map((a) => (
+                    <li key={a.id} className="flex items-center justify-between gap-3 py-2.5 text-[13.5px]">
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-1.5 font-medium text-ink">
+                          <AlertTriangle className="h-3.5 w-3.5 shrink-0 text-crimson" />
+                          <span className="truncate">
+                            {districtName(a.district, lang)} — {pickLang(CATEGORIES[a.category].name, lang)}
+                          </span>
+                        </div>
+                        <span className="font-mono text-[12px] text-muted">
+                          {a.issueIds.map((id) => `#${id}`).join(", ")}
+                        </span>
+                      </div>
+                      <span className="shrink-0 rounded-md bg-crimson-soft px-2 py-0.5 font-mono text-[12px] font-semibold text-crimson tnum">
+                        {a.openCount} · {a.reportWeight}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          </div>
+        )}
       </section>
 
       <section className="rounded-xl border border-line bg-surface">

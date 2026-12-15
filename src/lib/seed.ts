@@ -37,6 +37,9 @@ export type SeedIssue = {
   needs_review: boolean;
   ai_model: string | null;
   channel: Channel;
+  secondary_category?: Category | null;
+  verification_status?: "verified" | "suspicious" | "unverified" | null;
+  verification_note?: string | null;
 };
 
 export type SeedReport = {
@@ -59,6 +62,8 @@ export type SeedReport = {
   rating_comment: string | null;
   created_at: string;
   is_demo: boolean;
+  verified_oneid?: boolean;
+  oneid_hash?: string | null;
 };
 
 export type SeedEvent = {

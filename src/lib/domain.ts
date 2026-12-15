@@ -302,6 +302,36 @@ export function slaHours(category: Category, priority: Priority): number {
   return base;
 }
 
+export type EmergencyContact = { number: string; label: L };
+
+export function emergencyNumbers(category: Category): EmergencyContact[] {
+  if (category === "gas") {
+    return [
+      { number: "104", label: { uz: "Gaz avariya xizmati", ru: "Аварийная служба газа" } },
+      { number: "101", label: { uz: "Yongʻin xavfsizligi", ru: "Пожарная служба" } },
+      { number: "1050", label: { uz: "FVV qutqaruv", ru: "Служба спасения МЧС" } },
+    ];
+  }
+  if (category === "electricity" || category === "lighting") {
+    return [
+      { number: "1154", label: { uz: "Elektr tarmoqlari avariya", ru: "Аварийная электросетей" } },
+      { number: "101", label: { uz: "Yongʻin xavfsizligi", ru: "Пожарная служба" } },
+      { number: "1050", label: { uz: "FVV qutqaruv", ru: "Служба спасения МЧС" } },
+    ];
+  }
+  if (category === "water" || category === "heating") {
+    return [
+      { number: "1255", label: { uz: "Suv taʼminoti dispetcheri", ru: "Диспетчер водоснабжения" } },
+      { number: "1055", label: { uz: "Yagona kommunal xizmat", ru: "Единая коммунальная служба" } },
+    ];
+  }
+  return [
+    { number: "1050", label: { uz: "FVV qutqaruv", ru: "Служба спасения МЧС" } },
+    { number: "1055", label: { uz: "Yagona kommunal xizmat", ru: "Единая коммунальная служба" } },
+    { number: "102", label: { uz: "Ichki ishlar", ru: "Органы внутренних дел" } },
+  ];
+}
+
 // Uzbek mobile/landline number in any common spelling ("90 123 45 67", "+998 (90) 123-45-67",
 // "998901234567") -> "+998901234567". Returns null if it is not a full Uzbek number.
 export function normalizeUzPhone(raw: string | null | undefined): string | null {

@@ -1,7 +1,8 @@
 import Link from "next/link";
-import { Activity, AlertTriangle, Search, Users, Wrench, X } from "lucide-react";
+import { Activity, AlertTriangle, Navigation, Search, Users, Wrench, X } from "lucide-react";
 import { getSession } from "@/lib/auth";
 import { isDemoSeedEnabled } from "@/lib/demo";
+import { buildDispatchRoute } from "@/lib/intelligence";
 import { getLang } from "@/lib/lang";
 import { ta } from "@/lib/i18n-admin";
 import { fmtDuration } from "@/lib/i18n";
@@ -228,19 +229,42 @@ export default async function Queue({ searchParams }: { searchParams: Promise<SP
             ))}
           </nav>
 
-          {session?.role === "admin" && isDemoSeedEnabled() && (
-            <ResetDemoButton
-              L={{
-                button: t("reset_demo"),
-                confirm: t("reset_demo_confirm"),
-                yes: t("reset_demo_yes"),
-                cancel: t("reset_demo_cancel"),
-                busy: t("reset_demo_busy"),
-                done: t("reset_demo_done"),
-                err: t("reset_demo_err"),
-              }}
-            />
-          )}
+          <div className="flex flex-wrap items-center gap-2">
+            {(() => {
+              const route = buildDispatchRoute(issues, {
+                category: agency ?? sp.category,
+                district: sp.district,
+              });
+              if (!route.googleMapsUrl || route.stops.length === 0) return null;
+              return (
+                <a
+                  href={route.googleMapsUrl}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-accent/30 bg-accent-soft px-3 py-1.5 text-[12.5px] font-medium text-accent transition-colors hover:bg-accent hover:text-white"
+                >
+                  <Navigation className="h-3.5 w-3.5" />
+                  <span>
+                    {t("dispatch_route")} ({route.stops.length})
+                    {route.savedPct > 0 ? ` · -${route.savedPct}% ${t("dispatch_saved")}` : ""}
+                  </span>
+                </a>
+              );
+            })()}
+            {session?.role === "admin" && isDemoSeedEnabled() && (
+              <ResetDemoButton
+                L={{
+                  button: t("reset_demo"),
+                  confirm: t("reset_demo_confirm"),
+                  yes: t("reset_demo_yes"),
+                  cancel: t("reset_demo_cancel"),
+                  busy: t("reset_demo_busy"),
+                  done: t("reset_demo_done"),
+                  err: t("reset_demo_err"),
+                }}
+              />
+            )}
+          </div>
         </div>
 
         <form

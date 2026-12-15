@@ -359,6 +359,7 @@ export function jsonCreateReport(input: {
   channel: Channel;
   analysis: {
     category: Category;
+    secondary_category?: Category | null;
     priority: Priority;
     title_uz: string;
     title_ru: string;
@@ -369,6 +370,8 @@ export function jsonCreateReport(input: {
     reason: string;
   };
   needsReview: boolean;
+  verifiedOneId?: boolean;
+  oneIdHash?: string | null;
 }): { code: string; issueId: number; merged: boolean; reportCount: number } {
   const state = readMirror();
   const now = new Date();
@@ -461,6 +464,9 @@ export function jsonCreateReport(input: {
       needs_review: input.needsReview,
       ai_model: input.analysis.model,
       channel: input.channel,
+      secondary_category: input.analysis.secondary_category ?? null,
+      verification_status: null,
+      verification_note: null,
     });
     state.events.push({
       id: state.nextIds.event++,
@@ -492,6 +498,8 @@ export function jsonCreateReport(input: {
     rating_comment: null,
     created_at: nowIso,
     is_demo: false,
+    verified_oneid: Boolean(input.verifiedOneId),
+    oneid_hash: input.oneIdHash ?? null,
   });
 
   writeMirror(state);
@@ -727,4 +735,35 @@ export function jsonSetDigest(entry: StoredDigest): void {
   const state = readMirror();
   state.digestCache[entry.lang] = entry;
   writeMirror(state);
+}
+
+export function jsonSetVerification(
+  id: number,
+  verdict: "verified" | "suspicious" | "unverified",
+  note: string | null,
+  flagNeedsReview: boolean,
+): StoredIssue | null {
+  const state = readMirror();
+  const issue = state.issues.find((x) => x.id === id);
+  if (!issue) return null;
+  const nowIso = new Date().toISOString();
+  issue.verification_status = verdict;
+  issue.verification_note = note;
+  if (flagNeedsReview) issue.needs_review = true;
+  issue.updated_at = nowIso;
+  state.events.push({
+    id: state.nextIds.event++,
+    issue_id: id,
+    status: null,
+    note:
+      verdict === "verified"
+        ? `ИИ-проверка фото «до/после»: подтверждено${note ? ` — ${note}` : ""}`
+        : verdict === "suspicious"
+          ? `ИИ-проверка фото «до/после»: требуется проверка${note ? ` — ${note}` : ""}`
+          : `Автопроверка фото пропущена${note ? ` (${note})` : ""}`,
+    actor: "ai",
+    created_at: nowIso,
+  });
+  writeMirror(state);
+  return issue;
 }

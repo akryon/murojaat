@@ -1,11 +1,11 @@
 import Link from "next/link";
 import { headers } from "next/headers";
 import { notFound, redirect } from "next/navigation";
-import { AlertTriangle, CheckCircle2, Cpu, Landmark } from "lucide-react";
+import { AlertTriangle, CheckCircle2, Cpu, Landmark, PhoneCall, ShieldCheck } from "lucide-react";
 import { getByCode } from "@/lib/queries";
 import { getLang } from "@/lib/lang";
 import { t, fmtDate, fmtDuration } from "@/lib/i18n";
-import { CATEGORIES, PRIORITIES, formatIssueTitle, pickLang, placeLabel, type Category } from "@/lib/domain";
+import { CATEGORIES, PRIORITIES, emergencyNumbers, formatIssueTitle, pickLang, placeLabel, type Category } from "@/lib/domain";
 import { StatusTrack } from "@/components/StatusTrack";
 import { Timeline } from "@/components/Timeline";
 import { CityMap } from "@/components/map";
@@ -116,6 +116,29 @@ export default async function TrackPage({
               <StatusTrack status={issue.status} events={events} lang={lang} overdue={overdue} />
             </div>
 
+            {isOpen && issue.priority === "urgent" && (
+              <div
+                role="alert"
+                className="mt-4 rounded-xl border border-crimson/35 bg-crimson-soft px-3.5 py-3 text-[13px] text-crimson"
+              >
+                <div className="flex items-center gap-2 font-semibold">
+                  <PhoneCall className="h-4 w-4 shrink-0" />
+                  <span>{tt("emergency_title")}</span>
+                </div>
+                <div className="mt-2 flex flex-wrap gap-2">
+                  {emergencyNumbers(issue.category as Category).map((em) => (
+                    <a
+                      key={em.number}
+                      href={`tel:${em.number}`}
+                      className="inline-flex items-center gap-1.5 rounded-lg bg-crimson px-2.5 py-1 font-mono text-[12.5px] font-semibold text-white hover:opacity-90"
+                    >
+                      {em.number} <span className="font-sans font-normal opacity-90">· {pickLang(em.label, lang)}</span>
+                    </a>
+                  ))}
+                </div>
+              </div>
+            )}
+
             {isOpen && issue.escalated_at && (
               <p className="mt-5 flex items-start gap-2.5 rounded-xl border border-crimson/30 bg-crimson-soft px-3.5 py-3 text-[13.5px] font-medium leading-snug text-crimson">
                 <Landmark className="mt-0.5 h-4 w-4 shrink-0" /> {tt("escalated_note")}
@@ -142,12 +165,30 @@ export default async function TrackPage({
                 <span>{tt("needs_review_note")}</span>
               </p>
             )}
+
+            {report.verified_oneid && (
+              <p className="mt-3 inline-flex items-center gap-1.5 rounded-lg border border-accent/25 bg-accent-soft px-2.5 py-1 text-[12.5px] font-medium text-accent">
+                <ShieldCheck className="h-3.5 w-3.5" /> {tt("oneid_badge")}
+              </p>
+            )}
           </section>
 
           {/* Before/After Evidence */}
           {afterImg && (
             <section className="rounded-xl border border-line bg-surface p-5 sm:p-6">
-              <h2 className="mb-3.5 text-[16px] font-semibold text-ink">{tt("result_title")}</h2>
+              <div className="mb-3.5 flex flex-wrap items-center justify-between gap-2">
+                <h2 className="text-[16px] font-semibold text-ink">{tt("result_title")}</h2>
+                {issue.verification_status === "verified" && (
+                  <span className="inline-flex items-center gap-1 rounded-md bg-accent-soft px-2 py-0.5 text-[12px] font-semibold text-accent">
+                    <ShieldCheck className="h-3.5 w-3.5" /> {tt("verify_ok")}
+                  </span>
+                )}
+                {issue.verification_status === "suspicious" && (
+                  <span className="inline-flex items-center gap-1 rounded-md bg-amber-soft px-2 py-0.5 text-[12px] font-semibold text-amber">
+                    <AlertTriangle className="h-3.5 w-3.5" /> {tt("verify_warn")}
+                  </span>
+                )}
+              </div>
               <BeforeAfter before={beforeImg} after={afterImg} labels={{ before: tt("before"), after: tt("after") }} />
             </section>
           )}

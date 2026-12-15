@@ -23,6 +23,7 @@ export default async function NewReport() {
     "f_photo_remove",
     "f_contact",
     "f_contact_hint",
+    "f_oneid",
     "f_optional",
     "f_send",
     "f_sending",

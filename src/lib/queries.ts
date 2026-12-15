@@ -28,6 +28,7 @@ import {
   jsonRateReport,
   jsonReassignIssue,
   jsonSetStatus,
+  jsonSetVerification,
   jsonSupportIssue,
   mirrorAppendEvents,
   mirrorReplaceAll,
@@ -69,6 +70,9 @@ export type Issue = {
   needs_review: boolean;
   ai_model: string | null;
   channel: Channel;
+  secondary_category: Category | null;
+  verification_status: "verified" | "suspicious" | "unverified" | null;
+  verification_note: string | null;
 };
 
 export type Report = {
@@ -91,6 +95,8 @@ export type Report = {
   rating_comment: string | null;
   created_at: Date;
   is_demo: boolean;
+  verified_oneid: boolean;
+  oneid_hash: string | null;
 };
 
 export type Event = {
@@ -129,6 +135,9 @@ export type FeedItem = {
 function toIssue(r: StoredIssue): Issue {
   return {
     ...r,
+    secondary_category: r.secondary_category ?? null,
+    verification_status: r.verification_status ?? null,
+    verification_note: r.verification_note ?? null,
     created_at: new Date(r.created_at),
     updated_at: new Date(r.updated_at),
     due_at: new Date(r.due_at),
@@ -162,12 +171,17 @@ function toStoredIssue(r: Issue): StoredIssue {
     needs_review: r.needs_review,
     ai_model: r.ai_model,
     channel: r.channel,
+    secondary_category: r.secondary_category ?? null,
+    verification_status: r.verification_status ?? null,
+    verification_note: r.verification_note ?? null,
   };
 }
 
 function toReport(r: StoredReport): Report {
   return {
     ...r,
+    verified_oneid: Boolean(r.verified_oneid),
+    oneid_hash: r.oneid_hash ?? null,
     created_at: new Date(r.created_at),
   };
 }
@@ -193,6 +207,8 @@ function toStoredReport(r: Report): StoredReport {
     rating_comment: r.rating_comment,
     created_at: r.created_at.toISOString(),
     is_demo: r.is_demo,
+    verified_oneid: Boolean(r.verified_oneid),
+    oneid_hash: r.oneid_hash ?? null,
   };
 }
 
@@ -223,6 +239,9 @@ function normalizePgIssue(r: Issue): Issue {
     after_media_id: r.after_media_id ?? null,
     supporters: Number(r.supporters ?? 0),
     report_count: Number(r.report_count ?? 1),
+    secondary_category: (r.secondary_category as Category | null) ?? null,
+    verification_status: r.verification_status ?? null,
+    verification_note: r.verification_note ?? null,
   };
 }
 
@@ -232,6 +251,8 @@ function normalizePgReport(r: Report): Report {
     channel: (r.channel || "web") as Channel,
     media_id: r.media_id ?? null,
     ai_model: r.ai_model ?? null,
+    verified_oneid: Boolean(r.verified_oneid),
+    oneid_hash: r.oneid_hash ?? null,
   };
 }
 
@@ -389,6 +410,8 @@ export async function createReport(input: {
   address?: string | null;
   contact?: string | null;
   channel?: Channel;
+  verifiedOneId?: boolean;
+  oneIdHash?: string | null;
 }): Promise<{ code: string; issueId: number; analysis: Analysis; merged: boolean; reportCount: number }> {
   const district = nearestDistrict(input.lat, input.lng);
   const place = placeLabel(district, "ru");
@@ -517,11 +540,11 @@ export async function createReport(input: {
                 const due = new Date(now.getTime() + slaHours(analysis.category, analysis.priority) * 3_600_000);
                 const [created] = await tx<Issue[]>`
                   insert into issues (
-                    category, district, lat, lng, title_uz, title_ru, summary,
+                    category, secondary_category, district, lat, lng, title_uz, title_ru, summary,
                     priority, status, due_at, needs_review, ai_model, channel
                   )
                   values (
-                    ${analysis.category}, ${district}, ${input.lat}, ${input.lng},
+                    ${analysis.category}, ${analysis.secondary_category ?? null}, ${district}, ${input.lat}, ${input.lng},
                     ${analysis.title_uz}, ${analysis.title_ru}, ${analysis.summary},
                     ${analysis.priority}, 'new', ${due}, ${needsReview}, ${analysis.model}, ${channel}
                   )
@@ -539,12 +562,13 @@ export async function createReport(input: {
               const [rep] = await tx<Report[]>`
                 insert into reports (
                   code, issue_id, text, lang, photo, media_id, lat, lng, address, contact,
-                  ai_source, ai_model, ai_confidence, channel
+                  ai_source, ai_model, ai_confidence, channel, verified_oneid, oneid_hash
                 )
                 values (
                   ${code}, ${issueRow.id}, ${input.text}, ${lang}, ${storedPhotoUrl}, ${storedMediaId},
                   ${input.lat}, ${input.lng}, ${input.address ?? null}, ${input.contact ?? null},
-                  ${analysis.source}, ${analysis.model}, ${analysis.confidence}, ${channel}
+                  ${analysis.source}, ${analysis.model}, ${analysis.confidence}, ${channel},
+                  ${Boolean(input.verifiedOneId)}, ${input.oneIdHash ?? null}
                 )
                 returning *`;
 
@@ -600,6 +624,8 @@ export async function createReport(input: {
     channel,
     analysis,
     needsReview,
+    verifiedOneId: Boolean(input.verifiedOneId),
+    oneIdHash: input.oneIdHash ?? null,
   });
 
   return {
@@ -1542,4 +1568,66 @@ export async function resetDemoData(nowMs: number = Date.now()): Promise<{
     events: fresh.events.length,
     outbox: fresh.outbox.length,
   };
+}
+
+export async function setIssueVerification(
+  id: number,
+  verdict: "verified" | "suspicious" | "unverified",
+  note: string | null,
+  flagNeedsReview: boolean,
+): Promise<void> {
+  const eventNote =
+    verdict === "verified"
+      ? `ИИ-проверка фото «до/после»: подтверждено${note ? ` — ${note}` : ""}`
+      : verdict === "suspicious"
+        ? `ИИ-проверка фото «до/после»: требуется проверка${note ? ` — ${note}` : ""}`
+        : `Автопроверка фото пропущена${note ? ` (${note})` : ""}`;
+
+  if (await ready()) {
+    const client = getSql();
+    if (client) {
+      try {
+        const res = await client.begin(async (tx) => {
+          const [updated] = await tx<Issue[]>`
+            update issues
+            set verification_status = ${verdict},
+                verification_note = ${note},
+                needs_review = ${flagNeedsReview ? true : tx`needs_review`},
+                updated_at = now()
+            where id = ${id}
+            returning *`;
+          if (!updated) return null;
+          const [ev] = await tx<Event[]>`
+            insert into events (issue_id, note, actor)
+            values (${id}, ${eventNote}, 'ai')
+            returning *`;
+          return { issue: normalizePgIssue(updated), event: ev };
+        });
+        if (res) {
+          mirrorUpsertIssue(toStoredIssue(res.issue));
+          if (res.event) mirrorAppendEvents([toStoredEvent(res.event)]);
+          return;
+        }
+      } catch (err) {
+        markPgFailed(err);
+      }
+    }
+  }
+
+  jsonSetVerification(id, verdict, note, flagNeedsReview);
+}
+
+export async function listIssuesForIntelligence(): Promise<Issue[]> {
+  if (await ready()) {
+    const client = getSql();
+    if (client) {
+      try {
+        const rows = await client<Issue[]>`select * from issues order by created_at desc limit 1000`;
+        return rows.map(normalizePgIssue);
+      } catch (err) {
+        markPgFailed(err);
+      }
+    }
+  }
+  return readMirror().issues.map(toIssue);
 }

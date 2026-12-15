@@ -1,6 +1,7 @@
 import type { Analysis } from "./ai";
 import { isWithinUzbekistan, normalizeUzPhone, parseLang, type Channel } from "./domain";
 import { MediaValidationError, saveMedia } from "./media";
+import { resolveOneIdVerification } from "./oneid";
 import { createReport } from "./queries";
 
 export type IntakeInput = {
@@ -12,6 +13,7 @@ export type IntakeInput = {
   address?: string | null;
   contact?: string | null;
   photo?: string | null;
+  verifiedOneId?: boolean;
 };
 
 export type IntakeResult =
@@ -76,6 +78,8 @@ export async function intakeReport(input: IntakeInput): Promise<IntakeResult> {
     }
   }
 
+  const oneId = resolveOneIdVerification({ verifiedOneId: input.verifiedOneId, contact });
+
   try {
     const res = await createReport({
       text,
@@ -88,6 +92,8 @@ export async function intakeReport(input: IntakeInput): Promise<IntakeResult> {
       mediaId,
       photoForAi,
       channel: input.channel,
+      verifiedOneId: oneId.verified,
+      oneIdHash: oneId.hash,
     });
     return {
       ok: true,

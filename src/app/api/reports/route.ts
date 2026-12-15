@@ -32,6 +32,7 @@ export async function POST(req: Request) {
     address: typeof body.address === "string" ? body.address : null,
     contact: typeof body.contact === "string" ? body.contact : null,
     photo: typeof body.photo === "string" ? body.photo : null,
+    verifiedOneId: Boolean(body.verifiedOneId),
   });
 
   if (!res.ok) {

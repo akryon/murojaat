@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
-import { AlertTriangle, ArrowLeft, Cpu, Eye, Phone } from "lucide-react";
+import { AlertTriangle, ArrowLeft, Cpu, Eye, Phone, ShieldCheck } from "lucide-react";
 import { getSession } from "@/lib/auth";
 import { getIssue } from "@/lib/queries";
 import { allowedNext, canSee } from "@/lib/roles";
@@ -148,6 +148,11 @@ export default async function IssuePage({ params }: { params: Promise<{ id: stri
             </h1>
             <p className="mt-1 text-[13.5px] text-ink-2">
               {pickLang(cat.agency, lang)} · {placeLabel(issue.district, lang)}
+              {issue.secondary_category && (
+                <span className="ml-2 inline-flex items-center rounded-md border border-line bg-surface-2 px-2 py-0.5 text-[12px] text-ink-2">
+                  {t("secondary_agency")}: {pickLang(CATEGORIES[issue.secondary_category].agency, lang)}
+                </span>
+              )}
             </p>
 
             <div className="mt-5">
@@ -198,6 +203,27 @@ export default async function IssuePage({ params }: { params: Promise<{ id: stri
 
           {issue.after_photo && (
             <section className="rounded-xl border border-line bg-surface p-5 sm:p-6">
+              {issue.verification_status && issue.verification_status !== "unverified" && (
+                <div className="mb-3 flex flex-wrap items-center gap-2">
+                  <span
+                    className={`inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-[12px] font-semibold ${
+                      issue.verification_status === "verified"
+                        ? "bg-accent-soft text-accent"
+                        : "bg-amber-soft text-amber"
+                    }`}
+                  >
+                    {issue.verification_status === "verified" ? (
+                      <ShieldCheck className="h-3.5 w-3.5" />
+                    ) : (
+                      <AlertTriangle className="h-3.5 w-3.5" />
+                    )}
+                    {issue.verification_status === "verified" ? t("verify_ok") : t("verify_warn")}
+                  </span>
+                  {issue.verification_note && (
+                    <span className="text-[12.5px] text-muted">{issue.verification_note}</span>
+                  )}
+                </div>
+              )}
               <BeforeAfter
                 before={beforePhoto}
                 after={issue.after_photo}
@@ -223,6 +249,11 @@ export default async function IssuePage({ params }: { params: Promise<{ id: stri
                       {channelLabel(r.channel)}
                     </span>
                     <span className="uppercase">{r.lang === "uz_new" ? "ÖZB" : r.lang}</span>
+                    {r.verified_oneid && (
+                      <span className="inline-flex items-center gap-1 rounded bg-accent-soft px-1.5 py-0.5 font-mono text-[10.5px] font-semibold text-accent">
+                        {t("oneid_verified")}
+                      </span>
+                    )}
                     {r.contact && (
                       <span className="inline-flex items-center gap-1 text-ink-2">
                         <Phone className="h-3 w-3" /> {r.contact}
