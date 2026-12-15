@@ -8,10 +8,11 @@ export type ModelSpec = {
   model: string;
 };
 
+// Order = priority. Claude first; Gemini is the backup if Claude's balance runs out or it is down;
+// the keyword rules are used only when every configured model has failed.
 export const DEFAULT_AI_MODELS = [
-  "anthropic/claude-sonnet-4-5",
   "anthropic/claude-haiku-4-5-20251001",
-  "gemini/gemini-2.5-flash",
+  "gemini/gemini-3.5-flash",
   "groq/llama-3.3-70b-versatile",
   "openrouter/meta-llama/llama-3.3-70b-instruct:free",
   "rules/local",

@@ -9,7 +9,8 @@
     "lint": "next lint",
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
-    "seed:reset": "tsx src/scripts/reset-demo.ts"
+    "seed:reset": "tsx src/scripts/reset-demo.ts",
+    "hypothesis": "tsx --env-file-if-exists=.env.local src/scripts/hypothesis-test.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.14.0",

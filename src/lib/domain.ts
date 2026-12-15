@@ -86,7 +86,7 @@ export function isFerganaDistrict(id: string): boolean {
 export const REGION_SELECTORS = [
   { id: "fergana", name: { uz: "Fargʻona viloyati", ru: "Ферганская обл." }, lat: 40.386, lng: 71.786, zoom: 12 },
   ...OTHER_REGIONS.map((r) => ({ id: r.id, name: r.name, lat: r.lat, lng: r.lng, zoom: 12 })),
-] as const;
+].sort((a, b) => a.name.uz.localeCompare(b.name.uz));
 
 export type RegionAnchor = {
   readonly id: DistrictId;
@@ -301,3 +301,12 @@ export function slaHours(category: Category, priority: Priority): number {
   if (priority === "high") return Math.max(12, Math.round(base * 0.6));
   return base;
 }
+
+// Uzbek mobile/landline number in any common spelling ("90 123 45 67", "+998 (90) 123-45-67",
+// "998901234567") -> "+998901234567". Returns null if it is not a full Uzbek number.
+export function normalizeUzPhone(raw: string | null | undefined): string | null {
+  const digits = String(raw ?? "").replace(/\D/g, "");
+  const local = digits.length === 12 && digits.startsWith("998") ? digits.slice(3) : digits.length === 9 ? digits : null;
+  return local ? `+998${local}` : null;
+}
+

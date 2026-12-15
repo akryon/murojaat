@@ -1,5 +1,5 @@
 import type { Analysis } from "./ai";
-import { isWithinUzbekistan, parseLang, type Channel } from "./domain";
+import { isWithinUzbekistan, normalizeUzPhone, parseLang, type Channel } from "./domain";
 import { MediaValidationError, saveMedia } from "./media";
 import { createReport } from "./queries";
 
@@ -25,7 +25,7 @@ export type IntakeResult =
     }
   | {
       ok: false;
-      error: "text" | "place" | "photo" | "server";
+      error: "text" | "place" | "contact" | "photo" | "server";
       status: number;
       detail?: string;
     };
@@ -45,7 +45,13 @@ export async function intakeReport(input: IntakeInput): Promise<IntakeResult> {
 
   const lang = parseLang(input.lang);
   const address = input.address ? String(input.address).trim().slice(0, 200) || null : null;
-  const contact = input.contact ? String(input.contact).trim().slice(0, 80) || null : null;
+  // The website requires a phone number so the service can call back; other channels keep theirs optional.
+  let contact = input.contact ? String(input.contact).trim().slice(0, 80) || null : null;
+  if (input.channel === "web") {
+    const phone = normalizeUzPhone(contact);
+    if (!phone) return { ok: false, error: "contact", status: 422 };
+    contact = phone;
+  }
 
   let photoUrl: string | null = null;
   let mediaId: string | null = null;

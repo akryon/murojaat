@@ -35,7 +35,9 @@ export type PopupLabels = {
   me_too_done?: string;
 };
 
-const REGION: [number, number] = [40.43, 71.45];
+// Whole Uzbekistan: the service works for every region.
+const REGION: [number, number] = [41.4, 64.6];
+const COUNTRY_ZOOM = 6;
 
 const TONE_RANK: Record<Tone, number> = {
   overdue: 3,
@@ -91,6 +93,19 @@ function FlyTo({ to }: { to: FlyTarget | null }) {
       map.flyTo([to.lat, to.lng], targetZoom, { duration: 0.6 });
     }
   }, [to, map]);
+  return null;
+}
+
+// Overview maps open on the area where complaints actually are; with none, on the whole country.
+function FitToIssues({ issues }: { issues: MapIssue[] }) {
+  const map = useMap();
+  const [done, setDone] = useState(false);
+  useEffect(() => {
+    if (done || issues.length === 0) return;
+    const bounds = L.latLngBounds(issues.map((i) => [i.lat, i.lng] as [number, number]));
+    map.fitBounds(bounds.pad(0.2), { maxZoom: 12, animate: false });
+    setDone(true);
+  }, [issues, map, done]);
   return null;
 }
 
@@ -256,7 +271,8 @@ function ClusteredIssues({
 export default function CityMap({
   issues = [],
   interactive = true,
-  zoom = 12,
+  zoom = COUNTRY_ZOOM,
+  fit = false,
   pick,
   onPick,
   flyTo = null,
@@ -268,6 +284,8 @@ export default function CityMap({
   issues?: MapIssue[];
   interactive?: boolean;
   zoom?: number;
+  /** Zoom to the complaints shown instead of a fixed view. */
+  fit?: boolean;
   pick?: [number, number] | null;
   onPick?: (lat: number, lng: number) => void;
   flyTo?: FlyTarget | null;
@@ -295,6 +313,7 @@ export default function CityMap({
       />
       {onPick && <ClickToPick onPick={onPick} />}
       <FlyTo to={flyTo} />
+      {fit && <FitToIssues issues={issues} />}
       <ClusteredIssues
         issues={issues}
         initialZoom={zoom}

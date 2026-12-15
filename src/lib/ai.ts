@@ -50,7 +50,7 @@ const CATEGORY_GUIDE = CATEGORY_IDS.map(
 const FERGANA_PLACES = FERGANA_DISTRICTS.map((d) => `${d.name.ru} (${d.name.uz})`).join("; ");
 const OTHER_REGION_PLACES = OTHER_REGIONS.map((r) => `${r.name.ru} (${r.name.uz})`).join("; ");
 
-const ANALYZE_SYSTEM = `Ты — диспетчер службы обращений граждан Республики Узбекистан. Пилот идёт в Ферганской области, но обращения принимаются со всей страны.
+const ANALYZE_SYSTEM = `Ты — диспетчер службы обращений граждан Республики Узбекистан. Обращения принимаются со всей страны.
 
 География:
 - 19 городов и районов Ферганской области: ${FERGANA_PLACES}.

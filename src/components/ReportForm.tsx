@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { Camera, LocateFixed, MapPin, X, Loader2 } from "lucide-react";
 import { CityMap, type FlyTarget } from "@/components/map";
 import { compressImage as compress } from "@/lib/compress";
-import { REGION_SELECTORS, nearestDistrict, pickLang, placeLabel, type Lang } from "@/lib/domain";
+import { REGION_SELECTORS, nearestDistrict, normalizeUzPhone, pickLang, placeLabel, type Lang } from "@/lib/domain";
 
 type Labels = Record<
   | "f_text"
@@ -28,6 +28,7 @@ type Labels = Record<
   | "f_err_text"
   | "f_err_place"
   | "f_err_rate"
+  | "f_err_contact"
   | "f_err_server"
   | "f_err_geo",
   string
@@ -35,7 +36,7 @@ type Labels = Record<
 
 export function ReportForm({ lang, L }: { lang: Lang; L: Labels }) {
   const [text, setText] = useState("");
-  const [regionId, setRegionId] = useState<string>(REGION_SELECTORS[0].id);
+  const [regionId, setRegionId] = useState<string>("");
   const [pick, setPick] = useState<[number, number] | null>(null);
   const [fly, setFly] = useState<FlyTarget | null>(null);
   const [address, setAddress] = useState("");
@@ -94,6 +95,7 @@ export function ReportForm({ lang, L }: { lang: Lang; L: Labels }) {
     if (submitting) return;
     if (text.trim().length < 15) return setError(L.f_err_text);
     if (!pick) return setError(L.f_err_place);
+    if (!normalizeUzPhone(contact)) return setError(L.f_err_contact);
     setError(null);
     setSubmitting(true);
 
@@ -127,7 +129,9 @@ export function ReportForm({ lang, L }: { lang: Lang; L: Labels }) {
             ? L.f_err_place
             : r?.error === "rate_limit"
               ? L.f_err_rate
-              : L.f_err_server,
+              : r?.error === "contact"
+                ? L.f_err_contact
+                : L.f_err_server,
       );
     } catch {
       setSubmitting(false);
@@ -224,15 +228,20 @@ export function ReportForm({ lang, L }: { lang: Lang; L: Labels }) {
 
         <div>
           <label htmlFor="contact" className={label}>
-            {L.f_contact} <span className="font-normal text-muted">({L.f_optional})</span>
+            {L.f_contact} <span className="text-crimson">*</span>
           </label>
           <input
             id="contact"
+            type="tel"
+            inputMode="tel"
+            autoComplete="tel"
+            required
             value={contact}
             onChange={(e) => setContact(e.target.value)}
             placeholder="+998 __ ___ __ __"
-            maxLength={80}
-            className={input}
+            maxLength={20}
+            aria-invalid={error === L.f_err_contact}
+            className={`${input} ${error === L.f_err_contact ? "border-crimson" : ""}`}
           />
           <p className="mt-1.5 text-[12.5px] text-muted">{L.f_contact_hint}</p>
         </div>
@@ -264,6 +273,9 @@ export function ReportForm({ lang, L }: { lang: Lang; L: Labels }) {
             onChange={(e) => selectRegion(e.target.value)}
             className="min-w-[200px] flex-1 rounded-lg border border-line bg-surface-2 px-3 py-1.5 text-[13.5px] text-ink focus:border-accent focus:outline-none sm:flex-none"
           >
+            <option value="" disabled>
+              —
+            </option>
             {REGION_SELECTORS.map((r) => (
               <option key={r.id} value={r.id}>
                 {pickLang(r.name, lang)}
@@ -277,7 +289,7 @@ export function ReportForm({ lang, L }: { lang: Lang; L: Labels }) {
             error === L.f_err_place ? "border-crimson" : "border-line"
           }`}
         >
-          <CityMap zoom={12} center={[40.386, 71.786]} pick={pick} flyTo={fly} onPick={(lat, lng) => setPick([lat, lng])} />
+          <CityMap pick={pick} flyTo={fly} onPick={(lat, lng) => setPick([lat, lng])} />
         </div>
 
         {pick && detectedPlace && (

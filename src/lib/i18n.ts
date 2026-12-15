@@ -4,9 +4,9 @@ import { toNewUzbekLatin } from "./uz-script";
 const dict = {
   nav_submit: { uz: "Murojaat yuborish", ru: "Подать обращение" },
   nav_track: { uz: "Holatini bilish", ru: "Узнать статус" },
-  nav_map: { uz: "Shahar xaritasi", ru: "Карта города" },
+  nav_map: { uz: "Xarita", ru: "Карта" },
   nav_admin: { uz: "Idoralar uchun", ru: "Для служб" },
-  region_badge: { uz: "Oʻzbekiston · Fargʻona", ru: "Узбекистан · Фергана" },
+  region_badge: { uz: "Oʻzbekiston", ru: "Узбекистан" },
   demo_note: {
     uz: "Bu MVP. Xarita va statistikada faqat aholining haqiqiy murojaatlari koʻrsatiladi.",
     ru: "Это MVP. На карте и в статистике показаны только реальные обращения жителей.",
@@ -28,7 +28,7 @@ const dict = {
   hero_track_label: { uz: "Kodingiz bormi? Holatini tekshiring", ru: "Есть код? Проверьте статус" },
   hero_track_ph: { uz: "MJ-XXXXXX", ru: "MJ-XXXXXX" },
   hero_track_btn: { uz: "Topish", ru: "Найти" },
-  hero_map_caption: { uz: "Fargʻona viloyati: jonli muammolar xaritasi", ru: "Ферганская область: карта обращений" },
+  hero_map_caption: { uz: "Oʻzbekiston: jonli muammolar xaritasi", ru: "Узбекистан: карта обращений" },
 
   stat_reports: { uz: "Jami murojaatlar", ru: "Всего обращений" },
   stat_in_work: { uz: "Ishlanmoqda", ru: "В работе" },
@@ -100,14 +100,18 @@ const dict = {
   f_detected_place: { uz: "Aniqlangan joy", ru: "Место" },
   f_locate: { uz: "Joylashuvim", ru: "Моё местоположение" },
   f_address: { uz: "Manzil yoki moʻljal", ru: "Адрес или ориентир" },
-  f_address_ph: { uz: "Masalan: Fargʻona, Al-Fargʻoniy koʻchasi, 14-uy", ru: "Например: Фергана, ул. Аль-Фергани, дом 14" },
+  f_address_ph: { uz: "Masalan: koʻcha nomi, uy raqami yoki moʻljal", ru: "Например: улица, номер дома или ориентир" },
   f_photo: { uz: "Rasm", ru: "Фото" },
   f_photo_add: { uz: "Rasm qoʻshish", ru: "Добавить фото" },
   f_photo_remove: { uz: "Olib tashlash", ru: "Убрать" },
-  f_contact: { uz: "Telefon yoki Telegram", ru: "Телефон или Telegram" },
+  f_contact: { uz: "Telefon raqami", ru: "Номер телефона" },
   f_contact_hint: {
-    uz: "Ixtiyoriy. Faqat idora aniqlik kiritishi uchun koʻrinadi.",
-    ru: "Необязательно. Видно только службе для уточнения деталей.",
+    uz: "Majburiy. Raqamni faqat idora koʻradi — aniqlik kiritish uchun qoʻngʻiroq qiladi.",
+    ru: "Обязательно. Номер видит только служба, чтобы перезвонить и уточнить детали.",
+  },
+  f_err_contact: {
+    uz: "Telefon raqamini toʻliq kiriting, masalan: +998 90 123 45 67.",
+    ru: "Укажите номер телефона полностью, например: +998 90 123 45 67.",
   },
   f_optional: { uz: "ixtiyoriy", ru: "необязательно" },
   f_send: { uz: "Murojaatni yuborish", ru: "Отправить обращение" },
@@ -181,7 +185,7 @@ const dict = {
   after: { uz: "Keyin", ru: "После" },
   me_too: { uz: "Menda ham shu muammo", ru: "У меня тоже" },
   me_too_done: { uz: "Qoʻllab-quvvatladingiz", ru: "Вы поддержали" },
-  feed_title: { uz: "Hozir viloyatda", ru: "Сейчас в области" },
+  feed_title: { uz: "Hozir mamlakatda", ru: "Сейчас по стране" },
   feed_new: { uz: "Yangi murojaat", ru: "Новое обращение" },
   feed_resolved: { uz: "Hal qilindi", ru: "Решено" },
   feed_escalated: { uz: "Hokimlikka yuborildi", ru: "Передано в хокимият" },
@@ -207,7 +211,7 @@ const dict = {
   new_report: { uz: "Yana murojaat yuborish", ru: "Подать ещё одно обращение" },
 
   // map
-  map_title: { uz: "Shahar xaritasi", ru: "Карта города" },
+  map_title: { uz: "Muammolar xaritasi", ru: "Карта проблем" },
   map_lead: {
     uz: "Har bir nuqta — bitta muammo. Qancha shikoyat kelgani va qanchasi hal qilingani hammaga ochiq.",
     ru: "Каждая точка — одна проблема. Сколько жалоб и сколько из них решено — открыто для всех.",

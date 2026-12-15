@@ -64,7 +64,7 @@ describe("domain: All-Uzbekistan geography & nearestDistrict", () => {
     expect(OTHER_REGIONS).toHaveLength(13);
     expect(DISTRICTS).toHaveLength(32);
     expect(REGION_SELECTORS).toHaveLength(14);
-    expect(REGION_SELECTORS[0].id).toBe("fergana");
+    expect(REGION_SELECTORS.some((r) => r.id === "fergana")).toBe(true);
   });
 
   it("disambiguates Fergana pairs: Quva vs Quvasoy and Fergana city vs Fergana district", () => {
@@ -230,5 +230,21 @@ describe("uz-script & domain: 2026 New Uzbek Latin (uz_new)", () => {
     expect(placeLabel("fargona-sh", "uz_new")).toBe("Farğona şahri, Farğona viloyati");
     expect(placeLabel("qoraqalpogiston", "uz_new")).toBe("Qoraqalpoğiston Respublikasi");
     expect(placeLabel("samarqand", "uz_new")).toBe("Samarqand viloyati");
+  });
+});
+
+describe("domain: phone number is required on the website", () => {
+  it("accepts common spellings of an Uzbek number", async () => {
+    const { normalizeUzPhone } = await import("@/lib/domain");
+    expect(normalizeUzPhone("+998 90 123 45 67")).toBe("+998901234567");
+    expect(normalizeUzPhone("90 123-45-67")).toBe("+998901234567");
+    expect(normalizeUzPhone("998(88)8388978")).toBe("+998888388978");
+  });
+  it("rejects empty, short or foreign numbers", async () => {
+    const { normalizeUzPhone } = await import("@/lib/domain");
+    expect(normalizeUzPhone("")).toBeNull();
+    expect(normalizeUzPhone("12345")).toBeNull();
+    expect(normalizeUzPhone("@samir")).toBeNull();
+    expect(normalizeUzPhone("+7 912 345 67 89")).toBeNull();
   });
 });

@@ -29,6 +29,7 @@ export default async function NewReport() {
     "f_err_text",
     "f_err_place",
     "f_err_rate",
+    "f_err_contact",
     "f_err_server",
     "f_err_geo",
   ] as const;

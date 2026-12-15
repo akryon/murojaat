@@ -293,3 +293,43 @@ describe("ai cascade: ordered providers, validation & daily limit", () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 });
+
+describe("ai cascade: Claude out of balance -> Gemini backup, rules only as last resort", () => {
+  it("uses Gemini when Claude refuses (no credit), not the keyword rules", async () => {
+    delete process.env.AI_MODELS; // the default order
+    process.env.ANTHROPIC_API_KEY = "sk-ant-test";
+    process.env.GEMINI_API_KEY = "gem-test";
+    const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
+      const url = typeof input === "string" ? input : input instanceof URL ? input.toString() : input.url;
+      if (url.includes("anthropic.com")) {
+        return makeJsonResponse(
+          { type: "error", error: { type: "invalid_request_error", message: "Your credit balance is too low" } },
+          400,
+        );
+      }
+      if (url.includes("generativelanguage.googleapis.com")) {
+        expect(url).toContain("gemini-3.5-flash");
+        return makeJsonResponse({ candidates: [{ content: { parts: [{ text: JSON.stringify(VALID_PAYLOAD) }] } }] });
+      }
+      throw new Error(`Unexpected URL: ${url}`);
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    const res = await analyzeReport({ text: "Уже неделю нет питьевой воды" });
+    expect(res.source).toBe("ai");
+    expect(res.model).toBe("gemini/gemini-3.5-flash");
+    expect(res.category).toBe("water");
+  });
+
+  it("falls back to the keyword rules only when both Claude and Gemini fail", async () => {
+    delete process.env.AI_MODELS;
+    process.env.ANTHROPIC_API_KEY = "sk-ant-test";
+    process.env.GEMINI_API_KEY = "gem-test";
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => makeJsonResponse({ error: "down" }, 503)),
+    );
+    const res = await analyzeReport({ text: "Уже неделю нет питьевой воды" });
+    expect(res.source).toBe("rules");
+  });
+});

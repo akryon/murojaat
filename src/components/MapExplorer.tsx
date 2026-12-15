@@ -86,7 +86,7 @@ export function MapExplorer({
           </span>
         </div>
         <div className="relative min-h-[380px] flex-1 sm:min-h-[440px]">
-          <CityMap issues={shown} zoom={9} popupLabels={{ ...L, open: L.open_issue }} linkPrefix={linkPrefix} className="h-full w-full" />
+          <CityMap issues={shown} fit popupLabels={{ ...L, open: L.open_issue }} linkPrefix={linkPrefix} className="h-full w-full" />
         </div>
         {caption && (
           <div className="flex items-center justify-between border-t border-line bg-surface-2/60 px-3.5 py-2 text-[12px] text-muted">
@@ -120,7 +120,7 @@ export function MapExplorer({
           ))}
       </div>
       <div className={`mt-3 ${tall ? "h-[72vh]" : "h-[62vh]"} min-h-[420px] overflow-hidden rounded-xl border border-line bg-surface`}>
-        <CityMap issues={shown} zoom={9} popupLabels={{ ...L, open: L.open_issue }} linkPrefix={linkPrefix} className="h-full w-full" />
+        <CityMap issues={shown} fit popupLabels={{ ...L, open: L.open_issue }} linkPrefix={linkPrefix} className="h-full w-full" />
       </div>
     </div>
   );
